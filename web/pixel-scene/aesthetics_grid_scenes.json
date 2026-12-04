@@ -1,0 +1,122 @@
+[
+ {
+  "prompt": "Oil painting, Pharaoh and his men drown, in night. in 200 BC.",
+  "graph": "setting: none | time: night | weather: clear\nlayer sky: dark sky\nlayer water: water\nobj pharaoh: pharaoh [small] ~patrol\nobj men: man x3 [small] ~patrol\nrel pharaoh in water\nrel men in water"
+ },
+ {
+  "prompt": "realistic channisse style young man sitting on a balcony looking towards the city of shanghai under the moonlight listening to music with he",
+  "graph": "setting: balcony | time: night | weather: clear\nlayer sky: dark sky\nlayer far: city building ~blocky\nlayer floor: balcony floor\nobj man: young man with headphones [small] ~breathe\nobj moon: moon [huge] ~none\nobj cup: tea cup [tiny] ~none\nrel man on floor\nrel man near far"
+ },
+ {
+  "prompt": "new york neon skyline line art with the empire state building",
+  "graph": "setting: city | time: night | weather: clear\nlayer far: city building ~blocky\nobj building: tall building [huge] ~none"
+ },
+ {
+  "prompt": "A sunset in mountains, paper artwork with colour full shades, pastel and water painting, very few clouds in the sky",
+  "graph": "setting: mountains | time: dusk | weather: clear\nlayer sky: sunset sky\nlayer far: mountain ~jagged\nobj clouds: small cloud x3 [small] ~none"
+ },
+ {
+  "prompt": "the sun setting behind the Parthenon",
+  "graph": "setting: none | time: dusk | weather: clear\nlayer sky: sunset sky\nobj sun: setting sun [huge] ~flicker\nobj temple: ancient temple [huge] ~none\nrel sun behind temple"
+ },
+ {
+  "prompt": "The sun setting on the beach, and surfers walking the wet beach.",
+  "graph": "setting: beach | time: dusk | weather: clear\nlayer sky: orange sky\nlayer ground: wet sand\nobj sun: setting sun [medium] ~none\nobj surfers: surfer x3 [small] ~patrol\nrel surfers on ground"
+ },
+ {
+  "prompt": "a view of livigroom. a girl looking front, raising her arms and stetching in front of sofa. opened curtain. morning light",
+  "graph": "setting: living room | time: dawn | weather: clear\nlayer wall: wall\nlayer floor: wooden floor\nobj girl: front-view girl [small] ~breathe\nobj sofa: sofa [medium] ~none\nobj curtain: open curtain [small] ~sway\nrel sofa behind girl"
+ },
+ {
+  "prompt": "A tea farm in the Ceylon region in Sri Lanka, with neatly arranged tea bushes extending as far as the eye can see. The bushes are pruned to ",
+  "graph": "setting: tea farm | time: dawn | weather: fog\nlayer sky: fog\nlayer far: green hill ~rolling\nlayer water: stream\nlayer ground: green ground\nobj bushes: tea bush x5 [small] ~sway\nrel bushes on ground\nrel bushes near water"
+ },
+ {
+  "prompt": "Fairchild XC120 Packplane flying over the desert. In the background are oil wells. The rising sun. photo from 70s",
+  "graph": "setting: desert | time: dawn | weather: clear\nlayer sky: sky\nlayer far: sand dune ~rolling\nlayer ground: sand\nobj plane: cargo plane [large] ~none\nobj wells: oil well x3 [large] ~none\nobj sun: rising sun [huge] ~none\nrel plane above ground"
+ },
+ {
+  "prompt": "michael fassbender eating a hot dog under water",
+  "graph": "setting: underwater | time: day | weather: clear\nlayer water: water\nobj man: man [small] ~breathe\nobj hotdog: hot dog [tiny] ~none\nrel man in water\nrel hotdog in water\nrel man hold hotdog"
+ },
+ {
+  "prompt": "Chinese ancient mystious creature, Baize, described as born in the Huai River, with a shape like a tiger, a white body, and a black tail. It",
+  "graph": "setting: river | time: day | weather: clear\nlayer far: stone city ~blocky\nlayer water: river\nobj baize: white tiger with black tail [medium] ~breathe\nrel baize in water"
+ },
+ {
+  "prompt": "A group of people standing on the side of a road.",
+  "graph": "setting: road | time: day | weather: clear\nlayer ground: road\nobj people: person x5 [small] ~breathe\nrel people near ground"
+ },
+ {
+  "prompt": "A man standing in the snow while talking on a cell phone.",
+  "graph": "setting: none | time: day | weather: snow\nlayer sky: sky\nlayer ground: snow\nobj man: man [small] ~breathe\nobj phone: cell phone [tiny] ~none\nrel man hold phone\nrel man on ground"
+ },
+ {
+  "prompt": "A woman is walking two dogs in the snow.",
+  "graph": "setting: snowy outdoors | time: day | weather: snow\nlayer sky: sky\nlayer ground: snow\nobj woman: woman [small] ~patrol\nobj dogs: dog x2 [small] ~patrol\nrel woman near dogs"
+ },
+ {
+  "prompt": "Traffic lights and camera under a stormy sky.",
+  "graph": "setting: none | time: day | weather: storm\nlayer sky: stormy sky\nobj lights: traffic light x2 [small] ~none\nobj camera: camera [tiny] ~none\nrel lights under sky\nrel camera under sky"
+ },
+ {
+  "prompt": "a little girl in a fairy costume sitting in the woods between two trees, in the style of realistic still lifes with dramatic lighting, reima",
+  "graph": "setting: woods | time: day | weather: clear\nlayer sky: sky\nlayer far: tree ~spiky\nlayer ground: grass\nobj girl: girl in fairy dress [small] ~breathe\nobj trees: tree x2 [medium] ~sway\nrel girl next_to trees"
+ },
+ {
+  "prompt": "In this image a person is skiing on the ground and holding a stick in his hand. In the middle mountains and trees are visible. On the top sk",
+  "graph": "setting: mountains | time: day | weather: clear\nlayer sky: white blue sky\nlayer far: mountain ~jagged\nlayer ground: ice\nobj skier: person skiing [small] ~patrol\nobj stick: ski pole [small] ~none\nobj trees: tree x5 [medium] ~sway\nrel skier on ground\nrel skier hold stick\nrel trees on far"
+ },
+ {
+  "prompt": "a blond trapper boy in a supreme hoodie sitting in a garage",
+  "graph": "setting: garage | time: day | weather: clear\nlayer wall: wall\nlayer floor: concrete floor\nobj boy: golden-brown boy in hoodie [small] ~breathe"
+ },
+ {
+  "prompt": "A cat facing away from the camera, among blankets on a bed.",
+  "graph": "setting: bedroom | time: day | weather: clear\nlayer wall: wall\nlayer floor: floor\nobj cat: cat [tiny] ~breathe\nobj bed: bed [medium] ~none\nobj blankets: blanket x2 [small] ~none\nrel cat on bed\nrel blankets on bed\nrel cat near blankets"
+ },
+ {
+  "prompt": "a lamp behind a computer",
+  "graph": "setting: room | time: day | weather: clear\nlayer wall: wall\nlayer floor: floor\nobj lamp: lamp [small] ~flicker\nobj computer: computer [small] ~none\nrel lamp behind computer"
+ },
+ {
+  "prompt": "A bird standing next to a lot of tall grass.",
+  "graph": "setting: none | time: day | weather: clear\nlayer ground: tall grass\nobj bird: bird [tiny] ~breathe\nrel bird near ground"
+ },
+ {
+  "prompt": "Two zebras, one grazing and one staring straight ahead in a grassy field",
+  "graph": "setting: field | time: day | weather: clear\nlayer sky: sky\nlayer ground: grass\nobj zebra: grazing zebra [medium] ~breathe\nobj zebra2: zebra staring ahead [medium] ~breathe\nrel zebra on ground\nrel zebra2 on ground"
+ },
+ {
+  "prompt": "a black and white drawing of a french scenery with flowers, a bicycle, a lamp post and wheat field in the bakground",
+  "graph": "setting: countryside | time: day | weather: clear\nlayer ground: wheat field\nobj flower: flower x5 [tiny] ~sway\nobj bicycle: bicycle [medium] ~none\nobj lamppost: lamp post [small] ~flicker"
+ },
+ {
+  "prompt": "There are many cars that are parked in the parking lot",
+  "graph": "setting: parking lot | time: day | weather: clear\nlayer ground: concrete\nobj cars: car x5 [medium] ~none\nrel cars on ground"
+ },
+ {
+  "prompt": "woman selling fruits in her boat, in floating market, wes anderson style",
+  "graph": "setting: floating market | time: day | weather: clear\nlayer sky: sky\nlayer water: water\nobj woman: woman [small] ~breathe\nobj boat: fruit boat [medium] ~bob\nobj fruit: fruit x5 [tiny] ~none\nrel woman in boat\nrel fruit in boat\nrel boat on water"
+ },
+ {
+  "prompt": "a bird is sitting on a tree branch outside",
+  "graph": "setting: none | time: day | weather: clear\nlayer sky: sky\nobj bird: bird [tiny] ~breathe\nobj branch: tree branch [small] ~sway\nrel bird on branch"
+ },
+ {
+  "prompt": "an older farmer with his son carried on his back walking through muddy water, alongside trees and eucalyptus plants",
+  "graph": "setting: none | time: day | weather: clear\nlayer water: muddy water\nobj farmer: old farmer [small] ~patrol\nobj son: young boy [small] ~breathe\nobj trees: tree x3 [medium] ~sway\nobj plants: eucalyptus plant x3 [small] ~sway\nrel farmer in water\nrel son on farmer\nrel farmer near trees\nrel farmer near plants"
+ },
+ {
+  "prompt": "In this picture i can see there are two persons lying on a bed, there are two pillows and this person is covered with the blanket and his sm",
+  "graph": "setting: bedroom | time: day | weather: clear\nlayer wall: wall\nlayer floor: floor\nobj people: person x2 [small] ~breathe\nobj bed: bed [medium] ~none\nobj pillows: pillow x2 [small] ~none\nobj blanket: blanket [medium] ~none\nrel people on bed\nrel pillows on bed\nrel blanket on people"
+ },
+ {
+  "prompt": "A jet airplane is flying through the sky.",
+  "graph": "setting: none | time: day | weather: clear\nlayer sky: sky\nobj jet: jet airplane [large] ~none"
+ },
+ {
+  "prompt": "a beatiful girl in swim pool",
+  "graph": "setting: swimming pool | time: day | weather: clear\nlayer water: swimming pool\nobj girl: cute girl [small] ~breathe\nrel girl in water"
+ }
+]

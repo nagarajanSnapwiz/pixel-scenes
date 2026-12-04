@@ -1,0 +1,465 @@
+[
+ {
+  "name": "dev1",
+  "input": "setting: beach | time: day | weather: clear\nlayer sky: sky\nlayer water: sea\nlayer ground: sand\nobj monkey: monkey in blue shirt [small]\nobj chair: chair [small]\nobj bar: bar [medium]\nobj objects: beach object x3 [small]\nrel monkey on chair\nrel chair near bar\nrel objects near chair",
+  "expected": "setting: beach | time: day | weather: clear\nlayer sky: sky\nlayer water: sea\nlayer ground: sand\nobj monkey: monkey in blue shirt [small]\nobj chair: chair [small]\nobj bar: bar [medium]\nobj objects: beach x3 [small]\nrel monkey on chair\nrel chair near bar\nrel objects near chair",
+  "codes": [
+   "oov_word"
+  ]
+ },
+ {
+  "name": "dev20",
+  "input": "setting: room | time: day | weather: clear\nlayer wall: wall\nlayer floor: floor\nobj stand: stand [small]\nobj laptop: laptop [tiny]\nobj chair: chair [small]\nobj refrigerator: refrigerator [small]\nobj wall: wall [large]\nrel laptop on chair\nrel refrigerator on wall\nrel wall behind laptop\nrel wall near refrigerator",
+  "expected": "setting: room | time: day | weather: clear\nlayer wall: wall\nlayer floor: floor\nobj stand: stand [small]\nobj laptop: laptop [tiny]\nobj chair: chair [small]\nobj refrigerator: refrigerator [small]\nrel laptop on chair\nrel refrigerator on wall",
+  "codes": [
+   "drop_surface_obj",
+   "rel_drop",
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "dev24",
+  "input": "setting: none | time: day | weather: clear\nobj bird: tanager bird [tiny]\nobj flower: flower [tiny]\nrel bird on flower",
+  "expected": "setting: none | time: day | weather: clear\nobj bird: bird [tiny]\nobj flower: flower [tiny]\nrel bird on flower",
+  "codes": [
+   "oov_word"
+  ]
+ },
+ {
+  "name": "dev52",
+  "input": "setting: none | time: day | weather: clear\nobj plant: plant [small]\nobjurn: urn [tiny]\nrel plant inurn",
+  "expected": "setting: none | time: day | weather: clear\nobj plant: plant [small]\nobj urn: urn [tiny]\nrel plant in urn",
+  "codes": [
+   "rel_spacing"
+  ]
+ },
+ {
+  "name": "dev54",
+  "input": "setting: none | time: night | weather: clear\nobj aquarium: neon aquarium [medium]",
+  "expected": "setting: none | time: night | weather: clear\nobj aquarium: neon [medium]",
+  "codes": [
+   "oov_word"
+  ]
+ },
+ {
+  "name": "dev73",
+  "input": "setting: beach | time: dusk | weather: rain\nlayer sky: sunset sky\nlayer water: sea\nlayer ground: sand\nobj car: sports car [medium]\nobj money: money [tiny]\nrel car ride water",
+  "expected": "setting: beach | time: dusk | weather: rain\nlayer sky: sunset sky\nlayer water: sea\nlayer ground: sand\nobj car: sports car [medium]\nobj money: money [tiny]",
+  "codes": [
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "dev115",
+  "input": "setting: geothermal spring | time: day | weather: clear\nlayer water: hot water [medium]\nlayer ground: hot rock\nobj pot: boiling pot [small]\nrel pot near water",
+  "expected": "setting: geothermal spring | time: day | weather: clear\nlayer water: hot water\nlayer ground: hot rock\nobj pot: boiling pot [small]\nrel pot near water",
+  "codes": []
+ },
+ {
+  "name": "dev118",
+  "input": "setting: none | time: day | weather: clear\nobj shack: fishing shack [small]",
+  "expected": "setting: none | time: day | weather: clear\nobj shack: fishing [small]",
+  "codes": [
+   "oov_word"
+  ]
+ },
+ {
+  "name": "dev127",
+  "input": "setting: none | time: day | weather: clear\nobj turbine: wind turbine [large]\nobj panel: solar panel [small]\nobj graphs: colorful graph x3 [small]\nrel panels on turbine",
+  "expected": "setting: none | time: day | weather: clear\nobj turbine: wind turbine [large]\nobj panel: solar panel [small]\nobj graphs: colorful x3 [small]",
+  "codes": [
+   "oov_word",
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "dev156",
+  "input": "setting: bedroom | time: day | weather: clear\nlayer wall: white wall\nlayer floor: floor\nobj bed: bed [medium]\nobj blanket: brown blanket [small]\nobj pillows: white pillow x3 [tiny]\nobj curtain: yellow curtain [small]\nobj wall: white wall [medium]\nrel blanket on bed\nrel pillows on bed\nrel curtain on wall",
+  "expected": "setting: bedroom | time: day | weather: clear\nlayer wall: white wall\nlayer floor: floor\nobj bed: bed [medium]\nobj blanket: brown blanket [small]\nobj pillows: white pillow x3 [tiny]\nobj curtain: yellow curtain [small]\nrel blanket on bed\nrel pillows on bed\nrel curtain on wall",
+  "codes": [
+   "drop_surface_obj"
+  ]
+ },
+ {
+  "name": "dev188",
+  "input": "setting: none | time: day | weather: clear\nobj clam: clam [tiny]\nobj digger: digger [small]\nobj switch: Nintendo game controller [tiny]\nrel digger hold switch",
+  "expected": "setting: none | time: day | weather: clear\nobj clam: clam [tiny]\nobj switch: game controller [tiny]",
+  "codes": [
+   "lowercase",
+   "oov_word",
+   "drop_obj",
+   "oov_word",
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "dev200",
+  "input": "setting: street | time: day | weather: clear\nlayer sky: sky\nlayer ground: road\nobj car: car [medium]\nobj vehicle: car [medium]\nobj people: person x3 [small]\nobj building: building [large]\nobj tree: tree [medium]\nobj pole: pole [small]\nobj board: sign [small]\nobj Santa: man with red hat [small]\nrel car on ground\nrel vehicle right_of car\nrel people in_front_of building\nrel tree near building\nrel pole near building\nrel board on tree",
+  "expected": "setting: street | time: day | weather: clear\nlayer sky: sky\nlayer ground: road\nobj car: car [medium]\nobj vehicle: car [medium]\nobj people: person x3 [small]\nobj building: building [large]\nobj tree: tree [medium]\nobj pole: pole [small]\nobj board: sign [small]\nobj santa: man with red hat [small]\nrel car on ground\nrel vehicle right_of car\nrel people in_front_of building\nrel tree near building\nrel pole near building\nrel board on tree",
+  "codes": [
+   "lowercase"
+  ]
+ },
+ {
+  "name": "dev229",
+  "input": "setting: room | time: day | weather: clear\nlayer wall: wall\nlayer floor: floor\nobj man: man [small]\nobj sofa: sofa [medium]\nobj portrait: portrait [small]\nobj lamp: lamp [small]\nobj bottles: bottle x3 [tiny]\nobj desk: desk [medium]\nrel portrait on sofa\nrel bottle left_of portrait\nrel lamp right_of portrait\nrel desk right_of portrait",
+  "expected": "setting: room | time: day | weather: clear\nlayer wall: wall\nlayer floor: floor\nobj man: man [small]\nobj sofa: sofa [medium]\nobj portrait: portrait [small]\nobj lamp: lamp [small]\nobj bottles: bottle x3 [tiny]\nobj desk: desk [medium]\nrel portrait on sofa\nrel lamp right_of portrait\nrel desk right_of portrait",
+  "codes": [
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "dev284",
+  "input": "setting: none | time: day | weather: clear\nobj vampire: vampire [small]\nobj dinosaur: Tyrannosaurus Rex [large]\nrel vampire ride dinosaur",
+  "expected": "setting: none | time: day | weather: clear\nobj vampire: vampire [small]",
+  "codes": [
+   "lowercase",
+   "oov_word",
+   "oov_word",
+   "drop_obj",
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "dev294",
+  "input": "setting: kitchen | time: day | weather: clear\nlayer wall: wall\nlayer floor: floor\nobj butcher: butcher [small]\nobj fridge: large refrigerator [medium]\nobj meat: meat [tiny]\nrel butcher near fridge\nrel butcher cut meat",
+  "expected": "setting: kitchen | time: day | weather: clear\nlayer wall: wall\nlayer floor: floor\nobj butcher: butcher [small]\nobj fridge: large refrigerator [medium]\nobj meat: meat [tiny]\nrel butcher near fridge",
+  "codes": [
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "dev312",
+  "input": "setting: none | time: day | weather: clear\nlayer wall: brick wall\nobj bench: long wooden bench [medium]\nrel bench in_front_of wall",
+  "expected": "setting: none | time: day | weather: clear\nlayer wall: brick wall\nobj bench: long wooden bench [medium]",
+  "codes": [
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "dev328",
+  "input": "setting: none | time: day | weather: clear\nobj cryptocurrency: cryptocurrency [tiny]",
+  "expected": "none",
+  "codes": [
+   "oov_word",
+   "drop_obj",
+   "to_none"
+  ]
+ },
+ {
+  "name": "dev331",
+  "input": "setting: street | time: night | weather: clear\nlayer sky: dark sky\nlayer far: building\nlayer ground: road\nobj bazaars: neon bazaar x3 [large]\nobj dwellings: modern dwelling x3 [medium]\nobj dwellings_metal: metal dwelling x3 [medium]\nobj drones: drone x3 [small]\nobj machines: futuristic machine x3 [medium]\nobj structures: modern skyscraper x3 [large]\nrel bazaars on buildings\nrel dwellings on buildings\nrel drones near buildings\nrel machines near buildings",
+  "expected": "setting: street | time: night | weather: clear\nlayer sky: dark sky\nlayer far: building\nlayer ground: road\nobj bazaars: neon x3 [large]\nobj dwellings: modern x3 [medium]\nobj dwellings_me: metal x3 [medium]\nobj drones: drone x3 [small]\nobj machines: futuristic machine x3 [medium]\nobj structures: modern x3 [large]",
+  "codes": [
+   "oov_word",
+   "oov_word",
+   "oov_word",
+   "oov_word",
+   "id_fix",
+   "rel_drop",
+   "rel_drop",
+   "rel_drop",
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "dev335",
+  "input": "setting: none | time: day | weather: clear\nobj woman: woman [small]\nobj baby: baby [small]\nobj machine: milker [small]\nrel woman near baby\nrel woman milk baby",
+  "expected": "setting: none | time: day | weather: clear\nobj woman: woman [small]\nobj baby: baby [small]\nrel woman near baby",
+  "codes": [
+   "oov_word",
+   "drop_obj",
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "dev366",
+  "input": "setting: none | time: day | weather: clear\nobj man: man [small]\nobj tree: Christmas tree [medium]\nobj dog: dog [small]\nrel man in_front_of tree\nrel dog near tree",
+  "expected": "setting: none | time: day | weather: clear\nobj man: man [small]\nobj tree: tree [medium]\nobj dog: dog [small]\nrel man in_front_of tree\nrel dog near tree",
+  "codes": [
+   "lowercase",
+   "oov_word"
+  ]
+ },
+ {
+  "name": "dev386",
+  "input": "setting: none | time: day | weather: clear\nobj cat: cute baby cat in sleep suit [tiny]",
+  "expected": "setting: none | time: day | weather: clear\nobj cat: cute baby cat in sleep [tiny]",
+  "codes": [
+   "trim_caption"
+  ]
+ },
+ {
+  "name": "dev391",
+  "input": "setting: airport | time: day | weather: clear\nlayer sky: sky with clouds\nlayer ground: road\nobj airplane: airplane [large]\nobj airplane2: airplane [large]\nobj clouds: cloud x5",
+  "expected": "setting: airport | time: day | weather: clear\nlayer sky: sky with clouds\nlayer ground: road\nobj airplane: airplane [large]\nobj airplane2: airplane [large]\nobj clouds: cloud x5 [small]",
+  "codes": [
+   "size_default"
+  ]
+ },
+ {
+  "name": "valid_unchanged",
+  "input": "setting: beach | time: dusk | weather: clear\nlayer sky: sky\nlayer water: sea\nobj boat: sailboat x2 [medium]\nobj man: man [small]\nrel man on boat\nrel boat on water",
+  "expected": "setting: beach | time: dusk | weather: clear\nlayer sky: sky\nlayer water: sea\nobj boat: sailboat x2 [medium]\nobj man: man [small]\nrel man on boat\nrel boat on water",
+  "codes": []
+ },
+ {
+  "name": "none_plain",
+  "input": "none",
+  "expected": "none",
+  "codes": []
+ },
+ {
+  "name": "none_upper",
+  "input": "None",
+  "expected": "none",
+  "codes": [
+   "lowercase"
+  ]
+ },
+ {
+  "name": "empty",
+  "input": "",
+  "expected": "none",
+  "codes": [
+   "header_default",
+   "to_none"
+  ]
+ },
+ {
+  "name": "fenced",
+  "input": "```\nsetting: park | time: day | weather: clear\nobj dog: brown dog [small]\n```",
+  "expected": "setting: park | time: day | weather: clear\nobj dog: brown dog [small]",
+  "codes": []
+ },
+ {
+  "name": "no_header",
+  "input": "obj dog: brown dog [small]\nobj ball: red ball [tiny]\nrel dog near ball",
+  "expected": "setting: none | time: day | weather: clear\nobj dog: brown dog [small]\nobj ball: red ball [tiny]\nrel dog near ball",
+  "codes": [
+   "header_default"
+  ]
+ },
+ {
+  "name": "bad_time_weather",
+  "input": "setting: Park Lake Big Wide | time: noon | weather: sunny\nobj dog: dog [small]",
+  "expected": "setting: park lake big | time: day | weather: clear\nobj dog: dog [small]",
+  "codes": [
+   "lowercase",
+   "setting_trim",
+   "time_default",
+   "weather_default"
+  ]
+ },
+ {
+  "name": "uppercase_caption",
+  "input": "setting: park | time: day | weather: clear\nobj dog: Brown DOG [small]",
+  "expected": "setting: park | time: day | weather: clear\nobj dog: brown dog [small]",
+  "codes": [
+   "lowercase"
+  ]
+ },
+ {
+  "name": "caption_too_long",
+  "input": "setting: park | time: day | weather: clear\nobj dog: small brown fluffy happy dog with red collar and blue ball [small]",
+  "expected": "setting: park | time: day | weather: clear\nobj dog: small brown fluffy happy dog [small]",
+  "codes": [
+   "trim_caption"
+  ]
+ },
+ {
+  "name": "view_long",
+  "input": "setting: park | time: day | weather: clear\nobj k: side-view knight with long sword and big shield [small]",
+  "expected": "setting: park | time: day | weather: clear\nobj k: side-view knight with long sword [small]",
+  "codes": [
+   "trim_caption"
+  ]
+ },
+ {
+  "name": "bad_size",
+  "input": "setting: park | time: day | weather: clear\nobj dog: dog [gigantic]",
+  "expected": "setting: park | time: day | weather: clear\nobj dog: dog [small]",
+  "codes": [
+   "size_default"
+  ]
+ },
+ {
+  "name": "missing_size_count",
+  "input": "setting: park | time: day | weather: clear\nobj dogs: dog x3",
+  "expected": "setting: park | time: day | weather: clear\nobj dogs: dog x3 [small]",
+  "codes": [
+   "size_default"
+  ]
+ },
+ {
+  "name": "size_count_order",
+  "input": "setting: park | time: day | weather: clear\nobj dogs: dog [tiny] x3",
+  "expected": "setting: park | time: day | weather: clear\nobj dogs: dog x3 [tiny]",
+  "codes": []
+ },
+ {
+  "name": "count_12",
+  "input": "setting: park | time: day | weather: clear\nobj dogs: dog x12 [small]",
+  "expected": "setting: park | time: day | weather: clear\nobj dogs: dog x9 [small]",
+  "codes": [
+   "count_fix"
+  ]
+ },
+ {
+  "name": "count_1",
+  "input": "setting: park | time: day | weather: clear\nobj dog: dog x1 [small]",
+  "expected": "setting: park | time: day | weather: clear\nobj dog: dog [small]",
+  "codes": []
+ },
+ {
+  "name": "layer_dup_unknown",
+  "input": "setting: park | time: day | weather: clear\nlayer sky: sky\nlayer sky: blue sky\nlayer mountain: mountains\nobj dog: dog [small]",
+  "expected": "setting: park | time: day | weather: clear\nlayer sky: sky\nobj dog: dog [small]",
+  "codes": [
+   "layer_dup",
+   "layer_role"
+  ]
+ },
+ {
+  "name": "layer_oov_and_size",
+  "input": "setting: park | time: day | weather: clear\nlayer ground: zzqq grass [small]\nlayer sky: zzqq\nobj dog: dog [small]",
+  "expected": "setting: park | time: day | weather: clear\nlayer ground: grass\nlayer sky: sky\nobj dog: dog [small]",
+  "codes": [
+   "oov_word",
+   "oov_word",
+   "layer_words"
+  ]
+ },
+ {
+  "name": "id_relation_word",
+  "input": "setting: park | time: day | weather: clear\nobj on: dog [small]\nobj in: cat [tiny]\nrel on near in",
+  "expected": "setting: park | time: day | weather: clear\nobj on1: dog [small]\nobj in1: cat [tiny]\nrel on1 near in1",
+  "codes": [
+   "id_fix",
+   "id_fix"
+  ]
+ },
+ {
+  "name": "id_role_collision",
+  "input": "setting: park | time: day | weather: clear\nlayer sky: sky\nobj sky: bird [tiny]\nobj dog: dog [small]\nrel sky above dog",
+  "expected": "setting: park | time: day | weather: clear\nlayer sky: sky\nobj sky1: bird [tiny]\nobj dog: dog [small]\nrel sky1 above dog",
+  "codes": [
+   "id_fix"
+  ]
+ },
+ {
+  "name": "id_dup_and_bad_chars",
+  "input": "setting: park | time: day | weather: clear\nobj Dog-1: dog [small]\nobj dog_1: dog [small]\nobj verylongidentifier123: cat [small]\nrel dog_1 near verylongidenti",
+  "expected": "setting: park | time: day | weather: clear\nobj dog1: dog [small]\nobj dog_1: dog [small]\nobj verylongiden: cat [small]",
+  "codes": [
+   "lowercase",
+   "id_fix",
+   "id_fix",
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "surface_as_obj_new_layer",
+  "input": "setting: coast | time: day | weather: clear\nobj boat: boat [medium]\nobj sea: sea [large]\nrel boat on sea",
+  "expected": "setting: coast | time: day | weather: clear\nlayer water: sea\nobj boat: boat [medium]\nrel boat on water",
+  "codes": [
+   "surface_to_layer",
+   "rel_retarget"
+  ]
+ },
+ {
+  "name": "backdrop_only",
+  "input": "setting: field | time: day | weather: clear\nlayer ground: grass\nobj field: green field [large]",
+  "expected": "setting: field | time: day | weather: clear\nobj field: green field [large]",
+  "codes": [
+   "layer_dup"
+  ]
+ },
+ {
+  "name": "backdrop_only_two",
+  "input": "setting: field | time: day | weather: clear\nobj sky: sky [huge]\nobj sea: sea [huge]",
+  "expected": "setting: field | time: day | weather: clear\nlayer water: sea\nobj sky: sky [huge]",
+  "codes": [
+   "surface_to_layer"
+  ]
+ },
+ {
+  "name": "too_many_objs",
+  "input": "setting: park | time: day | weather: clear\nobj o0: cat [tiny]\nobj o1: cat [tiny]\nobj o2: cat [tiny]\nobj o3: cat [tiny]\nobj o4: cat [tiny]\nobj o5: cat [tiny]\nobj o6: cat [tiny]\nobj o7: cat [tiny]\nobj o8: cat [tiny]\nobj o9: cat [tiny]\nrel o9 near o0\nrel o1 near o0",
+  "expected": "setting: park | time: day | weather: clear\nobj o0: cat [tiny]\nobj o1: cat [tiny]\nobj o2: cat [tiny]\nobj o3: cat [tiny]\nobj o4: cat [tiny]\nobj o5: cat [tiny]\nobj o6: cat [tiny]\nobj o7: cat [tiny]\nrel o1 near o0",
+  "codes": [
+   "max_objs",
+   "max_objs",
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "rel_spaces",
+  "input": "setting: room | time: day | weather: clear\nobj a: cat [tiny]\nobj b: sofa [medium]\nrel a next to b\nrel a in-front-of b\nrel b in_front_of a",
+  "expected": "setting: room | time: day | weather: clear\nobj a: cat [tiny]\nobj b: sofa [medium]\nrel a next_to b\nrel a in_front_of b\nrel b in_front_of a",
+  "codes": []
+ },
+ {
+  "name": "rel_glued_subject",
+  "input": "setting: room | time: day | weather: clear\nobj plant: plant [small]\nobj urn: urn [tiny]\nrel plantin urn",
+  "expected": "setting: room | time: day | weather: clear\nobj plant: plant [small]\nobj urn: urn [tiny]\nrel plant in urn",
+  "codes": [
+   "rel_spacing"
+  ]
+ },
+ {
+  "name": "rel_layer_cases",
+  "input": "setting: room | time: day | weather: clear\nlayer floor: floor\nobj a: cat [tiny]\nobj b: dog [small]\nrel a on floor\nrel a hold floor\nrel a on wall\nrel a near a\nrel a near b\nrel a near b",
+  "expected": "setting: room | time: day | weather: clear\nlayer floor: floor\nobj a: cat [tiny]\nobj b: dog [small]\nrel a on floor\nrel a near b",
+  "codes": [
+   "rel_drop",
+   "rel_drop",
+   "rel_drop",
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "rel_malformed",
+  "input": "setting: room | time: day | weather: clear\nobj a: cat [tiny]\nrel a\nrel a on\nrel zzz on a",
+  "expected": "setting: room | time: day | weather: clear\nobj a: cat [tiny]",
+  "codes": [
+   "rel_drop",
+   "rel_drop",
+   "rel_drop"
+  ]
+ },
+ {
+  "name": "misordered",
+  "input": "obj dog: dog [small]\nlayer sky: sky\nsetting: park | time: day | weather: clear\nrel dog under sky",
+  "expected": "setting: park | time: day | weather: clear\nlayer sky: sky\nobj dog: dog [small]\nrel dog under sky",
+  "codes": [
+   "reorder"
+  ]
+ },
+ {
+  "name": "unknown_lines",
+  "input": "hello world\nsetting: park | time: day | weather: clear\nobj dog: dog [small]\nthe end",
+  "expected": "setting: park | time: day | weather: clear\nobj dog: dog [small]",
+  "codes": [
+   "drop_line",
+   "drop_line"
+  ]
+ },
+ {
+  "name": "all_oov",
+  "input": "setting: park | time: day | weather: clear\nobj a: zzqq xxyy [small]",
+  "expected": "none",
+  "codes": [
+   "oov_word",
+   "oov_word",
+   "drop_obj",
+   "to_none"
+  ]
+ },
+ {
+  "name": "brackets_in_layer",
+  "input": "setting: park | time: day | weather: clear\nlayer ground: grass [medium]\nobj dog: dog [small]",
+  "expected": "setting: park | time: day | weather: clear\nlayer ground: grass\nobj dog: dog [small]",
+  "codes": []
+ }
+]

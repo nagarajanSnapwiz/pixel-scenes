@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+.DS_Store
+web/pixel-scene/screens/
+training/runs/
+training/fast_v4/gen/
+training/fast_v4/node_modules/

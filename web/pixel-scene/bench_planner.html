@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>planner bench</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{font:14px/1.4 system-ui,sans-serif;margin:16px;max-width:900px}pre{background:#f4f4f4;padding:8px;overflow:auto;white-space:pre-wrap}</style></head>
+<body>
+<h3>Planner decode benchmark (onnxruntime-web WASM, greedy, KV-cache loop)</h3>
+<p>Standalone test page (does not touch simple.html). Query params: <code>ort</code> (URL of an onnxruntime-web dist dir, default the jsdelivr 1.20.1),
+<code>model</code> (URL of .onnx), <code>threads</code>, <code>batch</code>, <code>n</code> (prompts), <code>maxnew</code>, <code>prompts</code> (URL of a JSON [{id,ids}]),
+<code>prefix=1</code> (reuse the constant system-prefix KV cache), <code>vmap</code> (URL of JSON subset-index -> token id, for a slim lm_head),
+<code>so</code> (JSON of extra InferenceSession options), <code>cfg</code> (JSON of session config entries, e.g. {"session.disable_quant_qdq":"1"}), <code>gen=1</code> (include generated ids),
+<code>chunks</code> (URL dir with chunks.json: sequential chunk sessions), <code>tokenwise=1</code> (prefill one token at a time, for sequence_length-frozen graphs), <code>warm</code> (warm-up prompts, default 1). Click Run or add <code>auto=1</code>.</p>
+<button id="run">Run</button> <pre id="log">idle</pre>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const P = {
+  ort: q.get("ort") || "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/",
+  model: q.get("model") || "../models/smollm2-scene-v4/onnx/model_int8.onnx",
+  threads: +(q.get("threads") || 2), batch: +(q.get("batch") || 1), n: +(q.get("n") || 20), skip: +(q.get("skip") || 0), maxnew: +(q.get("maxnew") || 300),
+  prompts: q.get("prompts") || "../../experiments/scene_graph/fast_v4/prompts20.json", prefix: q.get("prefix") === "1", vmap: q.get("vmap"),
+  so: q.get("so") ? JSON.parse(q.get("so")) : {}, cfg: q.get("cfg") ? JSON.parse(q.get("cfg")) : {}, gen: q.get("gen") === "1", warm: +(q.get("warm") ?? 1),
+  chunks: q.get("chunks"), ep: q.get("ep") || "wasm", eos: [2], steps: q.get("steps") === "1", tokenwise: q.get("tokenwise") === "1",
+};
+const log = (s) => { document.getElementById("log").textContent += "\n" + s; };
+async function run() {
+  const base = P.ort.endsWith("/") ? P.ort : P.ort + "/";
+  const ort = await import(/* @vite-ignore */ base + (P.ep === "webgpu" ? "ort.webgpu.min.mjs" : "ort.wasm.min.mjs"));
+  ort.env.wasm.wasmPaths = base; ort.env.wasm.numThreads = P.threads; ort.env.wasm.proxy = false; ort.env.logLevel = "error";
+  const B = P.batch;
+  const prompts = (await (await fetch(P.prompts)).json()).slice(P.skip, P.skip + P.n);
+  const vmap = P.vmap ? await (await fetch(P.vmap)).json() : null;
+  const t0 = performance.now();
+  const fetchOne = async (u) => new Uint8Array(await (await fetch(u)).arrayBuffer());
+  let fetchMs = 0;
+  const t1 = performance.now();
+  const so = { executionProviders: [P.ep], graphOptimizationLevel: "all", ...P.so };
+  if (P.ep === "webgpu") { so.preferredOutputLocation = {}; for (let l = 0; l < 30; l++) for (const k of ["key", "value"]) so.preferredOutputLocation[`present.${l}.${k}`] = "gpu-buffer"; }
+  if (Object.keys(P.cfg).length) so.extra = { session: P.cfg.session || {}, ...(P.cfg.extra || {}) };
+  for (const [k, v] of Object.entries(P.cfg)) if (k.startsWith("session.")) { so.extra = so.extra || {}; so.extra.session = { ...(so.extra.session || {}), [k.slice(8)]: v }; }
+  // chunk mode: P.chunks = URL of a directory holding chunks.json + model_c{i}.onnx; sessions are created one after the other (lower wasm heap high-water mark)
+  const sesss = [], metas = [];
+  if (P.chunks) {
+    const dir = P.chunks.endsWith("/") ? P.chunks : P.chunks + "/";
+    const meta = await (await fetch(dir + "chunks.json")).json();
+    for (const c of meta) { const tf = performance.now(); let b = await fetchOne(dir + c.file); fetchMs += performance.now() - tf; sesss.push(await ort.InferenceSession.create(b, so)); b = null; metas.push(c); }
+  } else { const tf = performance.now(); let b = await fetchOne(P.model); fetchMs = performance.now() - tf; sesss.push(await ort.InferenceSession.create(b, so)); b = null; }
+  const loadMs = performance.now() - t1 - fetchMs;
+  const sess = { inputNames: [...new Set(sesss.flatMap((x) => x.inputNames))], async run(feed) {
+    if (sesss.length === 1) return sesss[0].run(feed);
+    const Tn = { ...feed };
+    for (let i = 0; i < sesss.length; i++) { const f = {}; for (const n of sesss[i].inputNames) f[n] = Tn[n]; Object.assign(Tn, await sesss[i].run(f)); }
+    const out = {}; for (const k of Object.keys(Tn)) if (k === "logits" || k.startsWith("present")) out[k] = Tn[k]; return out;
+  } };
+  const mem = async () => { try { const m = await performance.measureUserAgentSpecificMemory(); const by = {}; for (const b of m.breakdown) { const k = (b.types || []).join("+") || "other"; by[k] = (by[k] || 0) + b.bytes; } return { totalMB: Math.round(m.bytes / 1e6), byTypeMB: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, Math.round(v / 1e6)])), jsHeapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }; } catch (e) { return { err: String(e) }; } };
+  const memAfterLoad = await mem();
+  const names = sess.inputNames, pastNames = names.filter((n) => n.startsWith("past_key_values")), hasPos = names.includes("position_ids");
+  const empty = () => Object.fromEntries(pastNames.map((n) => [n, new ort.Tensor("float32", new Float32Array(0), [B, 3, 0, 64])]));
+  const T64 = (arr, dims) => new ort.Tensor("int64", BigInt64Array.from(arr, (x) => BigInt(x)), dims);
+  const tile = (ids) => { const o = []; for (let b = 0; b < B; b++) o.push(...ids); return o; };
+  async function step(ids, n, len, past) {
+    const feed = { input_ids: T64(tile(ids), [B, n]), attention_mask: new ort.Tensor("int64", new BigInt64Array(B * (len + n)).fill(1n), [B, len + n]), ...past };
+    if (hasPos) { const p = []; for (let b = 0; b < B; b++) for (let i = 0; i < n; i++) p.push(len + i); feed.position_ids = T64(p, [B, n]); }
+    const r = await sess.run(feed);
+    const np = {}; for (const [k, v] of Object.entries(r)) if (k.startsWith("present")) np[k.replace("present", "past_key_values")] = v;
+    return { logits: r.logits, past: np };
+  }
+  const argmax = (d, off, V) => { let b = 0, bv = d[off]; for (let i = 1; i < V; i++) if (d[off + i] > bv) { bv = d[off + i]; b = i; } return b; };
+  const eos = new Set(P.eos);
+  let PL = 0, pastPrefix = null;
+  if (P.prefix) {
+    let L = prompts[0].ids.length;
+    for (const p of prompts) { let k = 0; while (k < L && k < p.ids.length && p.ids[k] === prompts[0].ids[k]) k++; L = k; }
+    PL = L; pastPrefix = (await step(prompts[0].ids.slice(0, PL), PL, 0, empty())).past;
+  }
+  for (let w = 0; w < P.warm; w++) { const r = P.tokenwise ? { past: (await step([5], 1, 0, empty())).past } : await step(prompts[0].ids, prompts[0].ids.length, 0, empty()); let pp = r.past; for (let i = 0; i < 3; i++) pp = (await step([5], 1, (P.tokenwise ? 1 : prompts[0].ids.length) + i, pp)).past; }
+  const res = [], gens = [], stepMs = [];
+  const tAll = performance.now();
+  for (const p of prompts) {
+    const ids = p.ids; let past, lg; const tp0 = performance.now();
+    if (P.tokenwise) { past = empty(); for (let i = 0; i < ids.length; i++) ({ logits: lg, past } = await step([ids[i]], 1, i, past)); }
+    else if (pastPrefix) ({ logits: lg, past } = await step(ids.slice(PL), ids.length - PL, PL, pastPrefix));
+    else ({ logits: lg, past } = await step(ids, ids.length, 0, empty()));
+    let len = ids.length; const prefill = performance.now() - tp0;
+    const out = []; const td0 = performance.now(); let V = lg.dims.at(-1), L = lg.dims.at(-2), nd = 0;
+    let tok = argmax(lg.data, (L - 1) * V, V); if (vmap) tok = vmap[tok];
+    while (out.length < P.maxnew && !eos.has(tok)) {
+      out.push(tok);
+      const ts = performance.now();
+      const oldPast = past;
+      ({ logits: lg, past } = await step([tok], 1, len, past)); len++; nd++;
+      if (P.ep === "webgpu") for (const t of Object.values(oldPast)) if (t.location === "gpu-buffer") t.dispose();
+      if (P.steps) stepMs.push(performance.now() - ts);
+      V = lg.dims.at(-1); tok = argmax(lg.data, 0, V); if (vmap) tok = vmap[tok];
+    }
+    res.push({ id: p.id, plen: ids.length, ntok: out.length, prefill, decode: performance.now() - td0, nd });
+    gens.push({ id: p.id, ids: out });
+  }
+  const tot = performance.now() - tAll, sum = (k) => res.reduce((s, r) => s + r[k], 0);
+  const memEnd = await mem();
+  const out = {
+    memAfterLoad, memEnd,
+    ort: P.ort, model: P.model, threads: P.threads, batch: B, n: prompts.length, prefix: P.prefix, vmap: !!vmap, so: P.so, cfg: P.cfg, isolated: self.crossOriginIsolated,
+    fetchMs: Math.round(fetchMs), loadMs: Math.round(loadMs), prefillMsMean: +(sum("prefill") / res.length).toFixed(1), msPerTok: +(sum("decode") / Math.max(1, sum("nd"))).toFixed(1),
+    tokPerItem: +(sum("ntok") / res.length).toFixed(1), totalMsPerItem: Math.round(tot / res.length), promptTokMean: +(sum("plen") / res.length).toFixed(1),
+  };
+  if (P.steps) out.stepMs = stepMs.slice(0, 200).map((x) => +x.toFixed(1));
+  if (P.gen) out.gens = gens;
+  window.__result = out; log(JSON.stringify(out));
+}
+window.__run = run;
+document.getElementById("run").onclick = () => run().catch((e) => { window.__result = { error: String(e && e.message || e) }; log("ERROR " + (e && e.stack || e)); });
+if (q.get("auto") === "1") document.getElementById("run").click();
+</script></body></html>

@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>fast worker test</title><pre id="o">running</pre>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const w = new Worker("../../../webapp/pixel-scene/simple_planner_worker_fast.js", { type: "module" });
+const prompts = JSON.parse(q.get("prompts")); const B = +(q.get("batch") || 1);
+const res = { events: [], runs: [] }; let cur = null;
+w.onmessage = (e) => {
+  const m = e.data;
+  if (m.type === "ready") { res.ready = m; next(); }
+  else if (m.type === "done") { res.runs.push({ prompt: cur, ...m, texts: m.texts }); next(); }
+  else if (m.type === "error") { res.error = m.message; window.__result = res; }
+};
+w.onerror = (e) => { res.error = "worker error " + e.message; window.__result = res; };
+let i = 0;
+function next() {
+  if (i >= prompts.length) { window.__result = res; document.getElementById("o").textContent = JSON.stringify(res, null, 1); return; }
+  cur = prompts[i++];
+  w.postMessage({ type: "generate", prompt: cur, rows: Array.from({ length: B }, (_, b) => (b === 0 ? { greedy: true } : { temperature: 0.8, topP: 0.95, seed: 7 + b })) });
+}
+w.postMessage({ type: "init", base: q.get("base"), modelId: "smollm2-scene-v4-fast", threads: +(q.get("threads") || 2), ortUrl: q.get("ort"), transformersUrl: q.get("tjs") });
+</script>

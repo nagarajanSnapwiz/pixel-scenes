@@ -1,0 +1,1 @@
+{"ort":"ort122dev","model":"onnx/model_int8.onnx","threads":2,"batch":1,"n":4,"so":null,"prefixcache":false,"loadMs":954,"prefillMsMean":239.7,"msPerTok":154.1,"tokPerItem":44.8,"totalMsPerItem":7135,"peakRssMB":1051}

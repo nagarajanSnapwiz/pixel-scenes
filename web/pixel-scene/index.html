@@ -1,0 +1,1872 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<script src="coi-serviceworker.js"></script>  <!-- static hosts (GitHub Pages): adds COOP/COEP via a service worker so WASM threads work; no-op when the server sends them -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel Scene — planner, compiler, renderer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Crisp nearest-neighbor pixel rendering across all browsers */
+    .pixel-canvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Top Navigation, Runtime Telemetry & Presets -->
+  <header class="border-b border-slate-800/80 bg-slate-900/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M3 3h4v4H3V3zm5 0h4v4H8V3zm5 0h4v4h-4V3zM3 8h4v4H3V8zm5 0h4v4H8V8zm5 0h4v4h-4V8zM3 13h4v4H3v-4zm5 0h4v4H8v-4zm5 0h4v4h-4v-4z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white">
+              Pixel Scene: planner → compiler → renderer
+            </h1>
+            <span id="gpuStatusPill" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              Checking GPU...
+            </span>
+            <span id="pixelModelPill" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+              Sprites: Built-in Fallback
+            </span>
+            <span id="llmModelPill" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+              Planner: checking bundle...
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">
+            SmolLM2 scene-graph planner (tuned bundle if present, else untuned few-shot) → deterministic <code class="font-mono text-emerald-300">scene_compiler.js</code> → <code class="font-mono text-cyan-300">mini-pixel-art</code> ONNX sprites + alpha contact solver. You can also just type a scene graph.
+          </p>
+        </div>
+      </div>
+
+      <!-- World Presets -->
+      <div class="flex flex-wrap items-center gap-1.5" id="presetButtons">
+        <button data-preset="livingRoom" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-cyan-500/20 text-cyan-200 border border-cyan-500/40">
+          1. Cozy Sofa &amp; Cats
+        </button>
+        <button data-preset="beach" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-800">
+          2. Mountain Beach
+        </button>
+        <button data-preset="rainyStreet" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-800">
+          3. Rainy Neon Street
+        </button>
+        <button data-preset="snowValley" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-800">
+          4. Snowy Pine Valley
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Model Execution Bar -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+        <div class="lg:col-span-6">
+          <label for="scenePromptInput" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1">
+            Natural Language Scene Prompt (Test Untuned SmolLM2-135M + mini-pixel-art)
+          </label>
+          <input id="scenePromptInput" type="text"
+            value="An orange cat sitting on a red sofa and a potted plant on a hardwood floor in a cozy living room"
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-cyan-500" />
+        </div>
+
+        <div class="lg:col-span-2">
+          <label for="pixelModelSelect" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1">
+            mini-pixel-art Variant
+          </label>
+          <select id="pixelModelSelect" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500">
+            <option value="m-p1" selected>m-p1 (4.35M • Recommended)</option>
+            <option value="s-p1">s-p1 (1.93M • Fastest)</option>
+            <option value="l-p1">l-p1 (8.75M • Highest Quality)</option>
+          </select>
+        </div>
+
+        <div class="lg:col-span-4 flex flex-wrap gap-2">
+          <button id="btnPlanOnly" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/40 transition whitespace-nowrap">
+            1. Plan (scene graph)
+          </button>
+          <button id="btnDiffuseOnly" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 transition whitespace-nowrap">
+            2. Diffuse (ONNX)
+          </button>
+          <button id="btnEndToEnd" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-lg shadow-cyan-500/20 transition whitespace-nowrap">
+            Run Full Pipeline
+          </button>
+        </div>
+        <label class="lg:col-span-4 flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer select-none" title="Masks the tuned planner's logits so it can only write the scene-graph grammar and words from the mini-pixel-art vocabulary (no effect on the untuned few-shot mode).">
+          <input id="constrainToggle" type="checkbox" checked class="accent-indigo-500" />
+          Constrained decoding (scene-graph grammar + mini-pixel-art vocab; tuned planner only)
+        </label>
+      </div>
+
+      <!-- Live Progress / Status Telemetry -->
+      <div id="pipelineProgressWrap" class="hidden mt-3 pt-3 border-t border-slate-800/80">
+        <div class="flex items-center justify-between text-xs font-mono mb-1">
+          <span id="pipelineStatusText" class="text-cyan-300">Initializing...</span>
+          <span id="pipelineTimingText" class="text-slate-400"></span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+          <div id="pipelineProgressBar" class="h-full bg-gradient-to-r from-cyan-400 to-indigo-500 transition-all duration-200" style="width: 8%"></div>
+        </div>
+      </div>
+
+      <!-- Non-blocking Inline Banner -->
+      <div id="statusBanner" class="hidden mt-3 px-3 py-2 rounded-xl text-xs font-mono border"></div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- Left Column: Interactive Pixel Viewport + Generated 16x16 Sprite Strip + Contact/Scale Controls + Queue -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- Canvas Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-xs font-medium text-slate-300">
+              Drag sprites to adjust <code class="font-mono text-cyan-300">(x, d)</code> or override contact <code class="font-mono text-amber-300">(rx, ry)</code>
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="toggleHierarchyScaleBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-500/40 hover:bg-fuchsia-500/30 transition">
+              Hierarchy Scale: Coupled
+            </button>
+            <button id="toggleContactModeBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500/20 text-amber-200 border border-amber-500/40 hover:bg-amber-500/30 transition">
+              Contact: Smart Alpha Ledge
+            </button>
+            <button id="toggleOverlayBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 transition">
+              Guides: On
+            </button>
+            <button id="togglePlayBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 hover:bg-emerald-500/30 transition" title="Play / pause the deterministic sprite animation (12-tick cycle, 8 fps)">
+              Animation: Playing
+            </button>
+            <button id="toggleAnimBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-600 transition">
+              Shimmer: On
+            </button>
+            <button id="toggleRepulsionBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition">
+              Repulsion: On
+            </button>
+          </div>
+        </div>
+
+        <!-- Aspect-Ratio Locked Pixel Viewport -->
+        <div id="canvasContainer" class="relative w-full aspect-[3/2] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-inner select-none">
+          <canvas id="sceneCanvas" class="pixel-canvas w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+          <div id="spriteHud" class="hidden pointer-events-none absolute top-2.5 left-2.5 px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-700/90 backdrop-blur text-[11px] font-mono text-slate-200 shadow-lg"></div>
+        </div>
+
+        <!-- Live 16x16 Sprite Sheet & Seed Re-roller -->
+        <div class="mt-3 pt-3 border-t border-slate-800/80">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-200">Active 16×16 Sprites &amp; Deterministic Alpha Silhouettes</span>
+            <span id="vocabWarnText" class="text-[11px] font-mono text-amber-300"></span>
+          </div>
+          <div id="spriteGallery" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <!-- Populated dynamically with 16x16 zoomed previews, detected anchor crosshairs, and seed re-roll buttons -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Perspective Scale Tuner -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 mb-3 border-b border-slate-800">
+          <div>
+            <h2 class="text-sm font-semibold text-white flex flex-wrap items-center gap-2">
+              Perspective Scale &amp; Surface Physics
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                S_int = clamp(round(S_base · (s_min + d/10·(s_max − s_min))), 1, S_max)
+              </span>
+            </h2>
+          </div>
+          <button id="toggleIntegerScaleBtn" class="self-start sm:self-auto px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-500/20 text-indigo-200 border border-indigo-500/40 hover:bg-indigo-500/30 transition shrink-0">
+            Integer Clamp: ON (Crisp)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+            <div class="flex justify-between text-xs mb-1.5">
+              <label for="sMinSlider" class="text-slate-400 font-medium">Far Scale (<code class="font-mono text-slate-200">s_min</code>)</label>
+              <span id="sMinVal" class="font-mono text-cyan-300">0.65</span>
+            </div>
+            <input id="sMinSlider" type="range" min="0.40" max="1.00" step="0.05" value="0.65" class="w-full accent-cyan-400 cursor-pointer" />
+          </div>
+
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+            <div class="flex justify-between text-xs mb-1.5">
+              <label for="sMaxSlider" class="text-slate-400 font-medium">Near Scale (<code class="font-mono text-slate-200">s_max</code>)</label>
+              <span id="sMaxVal" class="font-mono text-cyan-300">1.25</span>
+            </div>
+            <input id="sMaxSlider" type="range" min="1.00" max="1.80" step="0.05" value="1.25" class="w-full accent-cyan-400 cursor-pointer" />
+          </div>
+
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+            <div class="flex justify-between text-xs mb-1.5">
+              <label for="maxClampSlider" class="text-slate-400 font-medium">Max Scale Clamp</label>
+              <span id="maxClampVal" class="font-mono text-cyan-300">3×</span>
+            </div>
+            <input id="maxClampSlider" type="range" min="2" max="4" step="1" value="3" class="w-full accent-cyan-400 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Painter's Algorithm Queue -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Painter's Algorithm &amp; Contact Solver Readout</h2>
+            <p class="text-xs text-slate-400">Sorted by <code class="font-mono text-slate-300">(band_index, y_foot, hierarchy_depth)</code></p>
+          </div>
+          <span id="objectCountBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">0 sprites</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 font-mono text-[11px]">
+                <th class="py-2 pr-2">#</th>
+                <th class="py-2 px-2">Sprite</th>
+                <th class="py-2 px-2">Placement / Contact</th>
+                <th class="py-2 px-2">y_foot</th>
+                <th class="py-2 px-2">Scale</th>
+                <th class="py-2 pl-2">Source</th>
+              </tr>
+            </thead>
+            <tbody id="layerTableBody" class="divide-y divide-slate-800/60 font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Tabbed Scene JSON Spec, Editable SmolLM2 Few-Shot Prompt, & Raw LLM Output -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col flex-1">
+        <!-- Tab Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-800">
+          <div class="flex items-center gap-1.5">
+            <button data-tab="graphTab" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-500/40">
+              Scene Graph
+            </button>
+            <button data-tab="specTab" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">
+              Compiled JSON
+            </button>
+            <button data-tab="promptTab" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">
+              SmolLM2 Few-Shot Prompt
+            </button>
+            <button data-tab="rawTab" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">
+              Raw LLM Diagnostics
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="formatJsonBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">
+              Format
+            </button>
+            <button id="copyJsonlBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 hover:bg-cyan-500/30 transition">
+              Copy JSONL
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 0: Scene graph text (planner output; editable) -->
+        <div id="graphTab" class="tab-pane flex flex-col flex-1">
+          <p id="plannerInfo" class="text-xs text-slate-400 mb-2">Planner: checking bundle...</p>
+          <textarea id="graphEditor" spellcheck="false"
+            placeholder="setting: beach | time: day | weather: clear&#10;layer sky: blue sky&#10;obj boat: white sailboat&#10;rel boat on water"
+            class="w-full flex-1 min-h-[300px] p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs leading-relaxed text-cyan-200 focus:outline-none focus:border-cyan-500/60 resize-y"></textarea>
+          <div class="flex items-center gap-2 mt-2">
+            <button id="btnCompile" class="px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 hover:bg-emerald-500/30 transition">Compile</button>
+            <button id="btnReseed" class="px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition" title="Change the compiler seed: different (still valid) layout">Re-roll layout</button>
+            <span class="text-[11px] text-slate-500">compiles as you type</span>
+          </div>
+          <div id="compileNotes" class="mt-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-slate-400 max-h-40 overflow-y-auto"></div>
+        </div>
+
+        <!-- TAB 1: Compiled scene JSON (renderer spec; editable, detaches from the graph until the next compile) -->
+        <div id="specTab" class="tab-pane hidden flex-col flex-1">
+          <p class="text-xs text-slate-400 mb-2">
+            Compiler output. Child objects support <code class="font-mono text-amber-300">"rel": "on" | "hang"</code> (auto-computed from 16×16 alpha silhouette), explicit <code class="font-mono text-slate-300">rx, ry, px, py</code> overrides, and <code class="font-mono text-slate-300">rxo</code> (sideways spread). Editing here detaches the spec from the graph until the next compile.
+          </p>
+          <textarea id="jsonEditor" spellcheck="false"
+            class="w-full flex-1 min-h-[380px] p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs leading-relaxed text-emerald-300 focus:outline-none focus:border-cyan-500/60 resize-y"></textarea>
+        </div>
+
+        <!-- TAB 2: Editable Few-Shot Prompt for Untuned SmolLM2-135M-Instruct -->
+        <div id="promptTab" class="tab-pane hidden flex-col flex-1">
+          <div class="flex items-center justify-between mb-2">
+            <p class="text-xs text-slate-400">
+              System instructions &amp; few-shot examples sent to untuned <code class="font-mono text-indigo-300">HuggingFaceTB/SmolLM2-135M-Instruct</code>:
+            </p>
+            <button id="resetFewShotBtn" class="text-[11px] font-mono text-cyan-300 hover:underline">Reset Default</button>
+          </div>
+          <textarea id="fewShotEditor" spellcheck="false"
+            class="w-full flex-1 min-h-[380px] p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px] leading-relaxed text-indigo-200 focus:outline-none focus:border-indigo-500/60 resize-y"></textarea>
+        </div>
+
+        <!-- TAB 3: Raw Untuned LLM Output & Sanitizer Report -->
+        <div id="rawTab" class="tab-pane hidden flex-col flex-1">
+          <p class="text-xs text-slate-400 mb-2">
+            Inspect raw tokens from untuned 135M model vs. schema repair pass (useful to see what LoRA fine-tuning eliminates):
+          </p>
+          <div id="repairSummaryBox" class="mb-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-amber-300">
+            No planner run yet. Click "1. Plan" above (or type a scene graph in the Scene Graph tab).
+          </div>
+          <textarea id="rawLlmOutput" readonly
+            placeholder="Raw SmolLM2-135M-Instruct completion will appear here..."
+            class="w-full flex-1 min-h-[310px] p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs leading-relaxed text-slate-300 focus:outline-none resize-y"></textarea>
+        </div>
+
+        <!-- Quick Sprite Spawner -->
+        <div class="mt-3 pt-3 border-t border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-300">Quick-Add Sprite (<code class="font-mono text-cyan-300">mini-pixel-art</code> friendly noun phrases)</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="quickAddBar">
+            <button data-spawn='{"prompt":"front-view orange cat","size":1,"rel":"on"}' class="px-2.5 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-500/30 transition">+ Cat (Auto-On)</button>
+            <button data-spawn='{"prompt":"orange cat","size":1,"rel":"hang"}' class="px-2.5 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-500/30 transition">+ Cat (Auto-Hang)</button>
+            <button data-spawn='{"prompt":"red sofa","size":3}' class="px-2.5 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">+ Red Sofa</button>
+            <button data-spawn='{"prompt":"palm tree","size":3}' class="px-2.5 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">+ Palm Tree</button>
+            <button data-spawn='{"prompt":"wooden treasure chest","size":2}' class="px-2.5 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">+ Treasure Chest</button>
+            <button data-spawn='{"prompt":"side-view knight with sword","size":2}' class="px-2.5 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 transition">+ Knight</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Deterministic Contact Solver Formula Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl text-xs space-y-2">
+        <h3 class="font-semibold text-white">How Zero-Training Deterministic Contact Works</h3>
+        <p class="text-slate-400 leading-relaxed">
+          Instead of training a CNN or hardcoding <code class="font-mono text-slate-200">if (parent === "sofa")</code>, the solver scans each generated <code class="font-mono text-cyan-300">16×16</code> RGBA sprite's non-transparent mask:
+        </p>
+        <ul class="space-y-1 text-slate-400 list-disc list-inside">
+          <li><span class="text-amber-300 font-mono">rel:"on"</span> — Detects internal horizontal cushion/seat seams (<code class="font-mono">|ΔRGB|</code> + width steps in <code class="font-mono">0.38..0.76H</code>), falling back to central column top surface pixels; aligns child's bottom-row opaque pixel centroid.</li>
+          <li><span class="text-amber-300 font-mono">rel:"hang"</span> — Scans central underside opaque contour of parent and snaps child's top-row opaque pixel centroid.</li>
+        </ul>
+      </div>
+
+    </section>
+  </main>
+
+  <script type="module">
+    import { parseSceneGraph, compileScene, makeSpriteLayerColors, repairSceneGraph, buildHorizonHeightfield, loadVocabPriors, isV4Spec } from "./scene_compiler.js";
+    import { drawHorizon } from "./scene_horizon.js";
+    import { computeFrame, drawWeather, seatFarObjects, TICKS, FPS } from "./scene_anim.js";
+    import { separateFigureGround } from "./scene_aesthetics.js";
+    const AESTHETICS = new URLSearchParams(location.search).get("grade") !== "0";
+    import {
+      NATIVE_W, NATIVE_H, hashString, mulberry32, seededStandardNormal, hash2D, hexToRgb, analyzeSpriteAffordances, getActiveSprite,
+      resolveBandGeometry, solveSceneLayout, renderAllBands, renderSprites, drawSceneBuffer, setSpriteResolver, attachSceneDrag
+    } from "./scene_render.js";
+
+    // ============================================================================
+    // 1. CONSTANTS, BAYER MATRIX & DEFAULT FEW-SHOT PROMPT FOR UNTUNED SMOLLM2
+    // ============================================================================
+    const HF_PIXEL_BASE = "https://huggingface.co/AnticPan/mini-pixel-art/resolve/main";
+    const ORT_CDN_ESM = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.all.min.mjs";
+    const ORT_WASM_DIR = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+
+    // (bayer / helpers / sprites / layout / compositor code now lives in scene_render.js, shared with simple.html)
+
+    const DEFAULT_FEW_SHOT_PROMPT = `You turn a scene description into a compact scene graph. Reply with ONLY the scene graph lines, no explanations, no coordinates, no colours.
+Line formats:
+setting: <1-3 words or none> | time: <day|night|dawn|dusk> | weather: <clear|rain|snow|fog|storm>
+layer <sky|far|water|ground|wall|floor>: <1-3 words>   (backdrop surfaces only, each role at most once)
+obj <id>: <1-5 word caption>[ x<N>] [<size>]   (id = short lowercase token; xN = count 2..9; size REQUIRED)
+size = real-world class of ONE instance: tiny (cup, cat, bird) | small (person, dog, lamp) | medium (sofa, car, sailboat, tree) | large (house, ship) | huge (castle, tower)
+rel <id> <on|in|hang|under|above|next_to|left_of|right_of|behind|in_front_of|near|hold|ride> <id or layer role>
+If nothing drawable is described reply: none
+
+Example 1
+User: two cats sleeping on a red couch next to a lamp in a cozy living room at night
+Assistant:
+setting: living room | time: night | weather: clear
+layer wall: wall
+layer floor: wooden floor
+obj cats: orange cat x2 [tiny]
+obj couch: red sofa [medium]
+obj lamp: floor lamp [small]
+rel cats on couch
+rel lamp next_to couch
+
+Example 2
+User: A white sailboat on the ocean near a sandy beach with a wooden house and palm tree near mountains
+Assistant:
+setting: beach | time: day | weather: clear
+layer sky: blue sky
+layer far: mountains
+layer water: ocean
+layer ground: sand
+obj boat: white sailboat [medium]
+obj house: wooden house [large]
+obj palm: palm tree [medium]
+rel boat on water
+rel house on ground
+rel palm next_to house
+
+Example 3
+User: a knight riding a horse past three pine trees in the snow
+Assistant:
+setting: forest | time: day | weather: snow
+layer sky: grey sky
+layer ground: snow
+obj knight: side-view knight with sword [small]
+obj horse: brown horse [medium]
+obj pines: pine tree x3 [medium]
+rel knight ride horse
+rel horse near pines`;
+
+    // ============================================================================
+    // 2. PRESETS (Using Auto-Detected `rel: "on" | "hang"` Contact Solver!)
+    // ============================================================================
+    const SCENE_PRESETS = {
+      livingRoom: {
+        prompt: "An orange cat sitting on a red sofa and a playful cat hanging from a wall branch in a cozy living room",
+        spec: {
+          bands: [
+            { id: "wall",  y_end: 6.2, prim: "gradient",         colors: ["#334155", "#475569"], sink: 0, reflect: 0 },
+            { id: "floor", y_end: 8.2, prim: "perspective_grid", colors: ["#8c583a", "#693f26"], sink: 0, reflect: 1 },
+            { id: "rug",   y_end: 10,  prim: "speckle",          colors: ["#9e3b42", "#c45b62"], sink: 1, reflect: 0 }
+          ],
+          objects: [
+            { id: "window",   prompt: "wooden window", band: "wall",  x: 2.5, d: 5.5, size: 3, seed: 11 },
+            { id: "branch",   prompt: "tree branch",   band: "wall",  x: 7.4, d: 3.8, size: 3, seed: 22 },
+            { id: "hang_cat", prompt: "orange cat",    parent: "branch", rel: "hang", size: 1, seed: 33 },
+            { id: "sofa",     prompt: "red sofa",      band: "floor", x: 4.8, d: 7.5, size: 3, seed: 44 },
+            { id: "sit_cat",  prompt: "orange cat",    parent: "sofa",   rel: "on",   size: 1, seed: 55 },
+            { id: "lamp",     prompt: "floor lamp",    band: "floor", x: 8.2, d: 6.5, size: 3, seed: 66 },
+            { id: "plant",    prompt: "potted plant",  band: "rug",   x: 1.8, d: 5.5, size: 2, seed: 77 }
+          ]
+        }
+      },
+
+      beach: {
+        prompt: "A wooden house near snow-capped mountains with an orange cat, palm tree, and white sailboat on the ocean",
+        spec: {
+          bands: [
+            { id: "sky",   y_end: 4.2, prim: "gradient",   colors: ["#4fa8ff", "#c7f2ff"], sink: 0, reflect: 0 },
+            { id: "peaks", y_end: 4.2, prim: "silhouette", colors: ["#4a5d7e", "#f8fafc"], sink: 0, reflect: 0 },
+            { id: "ocean", y_end: 6.8, prim: "ripples",    colors: ["#19679c", "#74d0f1"], sink: 2, reflect: 2 },
+            { id: "sand",  y_end: 10,  prim: "speckle",    colors: ["#e8c987", "#cfa663"], sink: 1, reflect: 0 }
+          ],
+          objects: [
+            { id: "boat",  prompt: "white sailboat", band: "ocean", x: 7.8, d: 4.5, size: 3, seed: 12 },
+            { id: "house", prompt: "wooden house",   band: "sand",  x: 2.8, d: 3.4, size: 4, seed: 24 },
+            { id: "palm",  prompt: "palm tree",      band: "sand",  x: 5.8, d: 4.4, size: 3, seed: 36 },
+            { id: "crab",  prompt: "red crab",       band: "sand",  x: 4.5, d: 8.0, size: 1, seed: 48 }
+          ]
+        }
+      },
+
+      rainyStreet: {
+        prompt: "A knight and a red car on a wet rainy street at night with glowing skyline",
+        spec: {
+          bands: [
+            { id: "night",    y_end: 4.4, prim: "gradient",         colors: ["#0b0f24", "#262f59"], sink: 0, reflect: 0 },
+            { id: "skyline",  y_end: 4.4, prim: "silhouette",       colors: ["#161b33", "#f4d35e"], sink: 0, reflect: 0 },
+            { id: "sidewalk", y_end: 6.4, prim: "perspective_grid", colors: ["#4a5066", "#2f3546"], sink: 0, reflect: 1 },
+            { id: "road",     y_end: 10,  prim: "speckle",          colors: ["#1c202b", "#31384a"], sink: 0, reflect: 2 }
+          ],
+          objects: [
+            { id: "lamp",   prompt: "street lamp", band: "sidewalk", x: 2.5, d: 8.0, size: 3, seed: 19 },
+            { id: "knight", prompt: "side-view knight with sword", band: "sidewalk", x: 4.8, d: 8.5, size: 2, seed: 29 },
+            { id: "car",    prompt: "red car",     band: "road",     x: 7.3, d: 5.8, size: 3, seed: 39 }
+          ]
+        }
+      },
+
+      snowValley: {
+        prompt: "A knight by a warm campfire near pine trees and a frozen lake in a snowy mountain valley at dusk",
+        spec: {
+          bands: [
+            { id: "dusk",  y_end: 4.0, prim: "gradient",   colors: ["#3b1d5e", "#f28c6b"], sink: 0, reflect: 0 },
+            { id: "ridge", y_end: 4.0, prim: "silhouette", colors: ["#33415c", "#ffffff"], sink: 0, reflect: 0 },
+            { id: "ice",   y_end: 6.2, prim: "ripples",    colors: ["#7ec4cf", "#d6f5fa"], sink: 0, reflect: 1 },
+            { id: "snow",  y_end: 10,  prim: "speckle",    colors: ["#e2ecf5", "#bfd3e6"], sink: 2, reflect: 0 }
+          ],
+          objects: [
+            { id: "pine_far",  prompt: "pine tree", band: "snow", x: 2.0, d: 1.8, size: 3, seed: 15 },
+            { id: "pine_near", prompt: "pine tree", band: "snow", x: 8.3, d: 4.8, size: 3, seed: 25 },
+            { id: "hero",      prompt: "front-view mage", band: "snow", x: 4.4, d: 6.8, size: 2, seed: 35 },
+            { id: "fire",      prompt: "campfire",  band: "snow", x: 6.0, d: 7.4, size: 1, seed: 45 }
+          ]
+        }
+      }
+    };
+
+    // ============================================================================
+    // 3. DETERMINISTIC PRNG, GAUSSIAN NOISE, & COLOR HELPERS
+    // ============================================================================
+
+    // ============================================================================
+    // 5. LIVE AnticPan/mini-pixel-art ONNX ENGINE (Exact 16-Step Euler + 4096 Palette)
+    // ============================================================================
+    const PAD_ID = 0, UNK_ID = 1, NULL_ID = 2, TEXT_LEN = 12;
+    const WORD_REGEX = /[a-z0-9]+(?:[-'][a-z0-9]+)*/g;
+
+    const pixelArtEngine = {
+      ort: null,
+      vocab: null,
+      paletteUint8: null, // [4097 * 3]
+      palNorm: null,      // Float32Array [4096 * 3] in [-1, 1]
+      loadedVariant: null,
+      samplerConfig: null,
+      session: null,
+      providerUsed: null,
+      liveSpriteCache: new Map(), // key: `${variant}|${prompt}|${seed}` -> analyzed sprite
+
+      async ensureSharedAssets(onProgress) {
+        if (!this.ort) {
+          onProgress("Loading ONNX Runtime Web...", 12);
+          this.ort = await import(ORT_CDN_ESM);
+          this.ort.env.wasm.wasmPaths = ORT_WASM_DIR;
+          this.ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+        }
+        if (!this.vocab) {
+          onProgress("Fetching mini-pixel-art vocab.json (10,944 words)...", 22);
+          const res = await fetch(`${HF_PIXEL_BASE}/vocab.json`);
+          if (!res.ok) throw new Error(`Failed to load vocab.json (${res.status})`);
+          this.vocab = await res.json();
+        }
+        if (!this.paletteUint8) {
+          onProgress("Fetching 4,096-color palette.bin...", 30);
+          const res = await fetch(`${HF_PIXEL_BASE}/palette.bin`);
+          if (!res.ok) throw new Error(`Failed to load palette.bin (${res.status})`);
+          const buf = await res.arrayBuffer();
+          this.paletteUint8 = new Uint8Array(buf);
+          const numColors = Math.floor(this.paletteUint8.length / 3) - 1;
+          this.palNorm = new Float32Array(numColors * 3);
+          for (let i = 0; i < numColors * 3; i++) {
+            this.palNorm[i] = this.paletteUint8[i + 3] / 127.5 - 1.0;
+          }
+        }
+      },
+
+      async ensureModel(variant, onProgress) {
+        await this.ensureSharedAssets(onProgress);
+        if (this.session && this.loadedVariant === variant) return;
+
+        onProgress(`Fetching ${variant}/config.json...`, 38);
+        const cfgRes = await fetch(`${HF_PIXEL_BASE}/${variant}/config.json`);
+        if (!cfgRes.ok) throw new Error(`Failed to fetch ${variant}/config.json`);
+        const cfgJson = await cfgRes.json();
+        this.samplerConfig = cfgJson.sampler || { steps: 16, cfg: 1.5, cfg_alpha: variant === "l-p1" ? 1.0 : 1.5, t_stop: 0.05 };
+
+        onProgress(`Downloading AnticPan/mini-pixel-art (${variant}/model.onnx)...`, 48);
+        const modelUrl = `${HF_PIXEL_BASE}/${variant}/model.onnx`;
+        const modelRes = await fetch(modelUrl);
+        if (!modelRes.ok) throw new Error(`Failed to download ${variant}/model.onnx (${modelRes.status})`);
+        const modelBytes = await modelRes.arrayBuffer();
+
+        const hasWebGpu = typeof navigator !== "undefined" && !!navigator.gpu;
+        if (hasWebGpu) {
+          try {
+            onProgress(`Compiling ${variant} ONNX session on WebGPU...`, 65);
+            this.session = await this.ort.InferenceSession.create(modelBytes, {
+              executionProviders: ["webgpu"]
+            });
+            this.providerUsed = "WebGPU";
+          } catch (gpuErr) {
+            onProgress(`WebGPU fallback -> compiling ${variant} on WASM CPU...`, 68);
+            this.session = await this.ort.InferenceSession.create(modelBytes, {
+              executionProviders: ["wasm"]
+            });
+            this.providerUsed = "WASM";
+          }
+        } else {
+          onProgress(`Compiling ${variant} ONNX session on WASM CPU...`, 65);
+          this.session = await this.ort.InferenceSession.create(modelBytes, {
+            executionProviders: ["wasm"]
+          });
+          this.providerUsed = "WASM";
+        }
+        this.loadedVariant = variant;
+      },
+
+      encodeCaption(caption) {
+        const matched = String(caption || "").toLowerCase().match(WORD_REGEX) || [];
+        const oov = [];
+        const ids = new Array(TEXT_LEN).fill(PAD_ID);
+        for (let i = 0; i < Math.min(TEXT_LEN, matched.length); i++) {
+          const w = matched[i];
+          if (Object.prototype.hasOwnProperty.call(this.vocab, w)) {
+            ids[i] = this.vocab[w];
+          } else {
+            ids[i] = UNK_ID;
+            oov.push(w);
+          }
+        }
+        return { ids, oov };
+      },
+
+      snapToPaletteRgba(zFloat32) {
+        // zFloat32 is [4, 16, 16] NCHW in [-1, 1]
+        const rgba = new Uint8ClampedArray(16 * 16 * 4);
+        const pal = this.palNorm;
+        const palU8 = this.paletteUint8;
+        const numColors = pal.length / 3;
+
+        for (let p = 0; p < 256; p++) {
+          const alpha = zFloat32[3 * 256 + p];
+          if (alpha < 0) {
+            rgba[p * 4 + 3] = 0;
+            continue;
+          }
+          const r = zFloat32[p];
+          const g = zFloat32[256 + p];
+          const b = zFloat32[512 + p];
+
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          for (let k = 0; k < numColors; k++) {
+            const k3 = k * 3;
+            const dr = r - pal[k3];
+            const dg = g - pal[k3 + 1];
+            const db = b - pal[k3 + 2];
+            const dist = dr * dr + dg * dg + db * db;
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestIdx = k + 1; // +1 because index 0 in palette.bin is transparent
+            }
+          }
+          const u3 = bestIdx * 3;
+          rgba[p * 4] = palU8[u3];
+          rgba[p * 4 + 1] = palU8[u3 + 1];
+          rgba[p * 4 + 2] = palU8[u3 + 2];
+          rgba[p * 4 + 3] = 255;
+        }
+        return rgba;
+      },
+
+      async generateSprite(variant, prompt, seed, onStep) {
+        const cacheKey = `${variant}|${prompt.trim().toLowerCase()}|${seed}`;
+        if (this.liveSpriteCache.has(cacheKey)) {
+          return this.liveSpriteCache.get(cacheKey);
+        }
+
+        const { ids, oov } = this.encodeCaption(prompt);
+        const { steps = 16, cfg = 1.5, cfg_alpha = 1.5, t_stop = 0.05 } = this.samplerConfig;
+
+        // Build exact time schedule: linspace(1.0, t_stop, steps) + [0.0]
+        const ts = [];
+        if (steps > 1) {
+          for (let i = 0; i < steps; i++) {
+            ts.push(1.0 + (t_stop - 1.0) * (i / (steps - 1)));
+          }
+          ts.push(0.0);
+        } else {
+          ts.push(1.0, 0.0);
+        }
+
+        // Prepare conditional + unconditional token batch [2, 12] int64
+        const capBigInts = new BigInt64Array(2 * TEXT_LEN);
+        for (let i = 0; i < TEXT_LEN; i++) capBigInts[i] = BigInt(ids[i]);
+        capBigInts[TEXT_LEN] = BigInt(NULL_ID); // unconditional row starts with NULL (2), rest PAD (0)
+        const capTensor = new this.ort.Tensor("int64", capBigInts, [2, TEXT_LEN]);
+
+        let z = seededStandardNormal(4 * 16 * 16, seed);
+        const zBatch = new Float32Array(2 * 4 * 16 * 16);
+        const tBatch = new Float32Array(2);
+
+        for (let s = 0; s < ts.length - 1; s++) {
+          const t = ts[s];
+          const tNext = ts[s + 1];
+          if (onStep && (s % 4 === 0 || s === ts.length - 2)) {
+            onStep(s + 1, ts.length - 1);
+            await new Promise((r) => setTimeout(r, 0));
+          }
+
+          zBatch.set(z, 0);
+          zBatch.set(z, 1024);
+          tBatch[0] = t;
+          tBatch[1] = t;
+
+          const zTensor = new this.ort.Tensor("float32", zBatch, [2, 4, 16, 16]);
+          const tTensor = new this.ort.Tensor("float32", tBatch, [2]);
+
+          const results = await this.session.run({
+            z: zTensor,
+            t: tTensor,
+            cap_ids: capTensor
+          });
+          const outTensor = results[this.session.outputNames[0]];
+          const pred = outTensor.data; // Float32Array [2 * 1024]
+
+          const rRatio = tNext / t;
+          const oneMinusR = 1.0 - rRatio;
+
+          for (let c = 0; c < 4; c++) {
+            const guidance = c === 3 ? cfg_alpha : cfg;
+            const offset = c * 256;
+            for (let p = 0; p < 256; p++) {
+              const idx = offset + p;
+              const xc = pred[idx];
+              const xu = pred[1024 + idx];
+              const x0 = xu + guidance * (xc - xu);
+              z[idx] = rRatio * z[idx] + oneMinusR * x0;
+            }
+          }
+        }
+
+        const rgba = this.snapToPaletteRgba(z);
+        const analyzed = {
+          ...analyzeSpriteAffordances(rgba),
+          source: `ONNX (${variant})`,
+          oov
+        };
+        this.liveSpriteCache.set(cacheKey, analyzed);
+        return analyzed;
+      }
+    };
+
+    // sprite lookup used by the shared layout solver (scene_render.js getActiveSprite): diffused sprites keyed variant|caption|seed
+    setSpriteResolver((obj, variant, promptKey, seed) => pixelArtEngine.liveSpriteCache.get(`${variant}|${promptKey}|${seed}`) || null);
+
+    // ============================================================================
+    // 6. UNTUNED SmolLM2-135M-Instruct WEB WORKER HARNESS + JSON REPAIR SANITIZER
+    // ============================================================================
+    // One module worker, two planner modes:
+    //   "tuned"   - local bundle webapp/models/smollm2-scene/ (transformers.js, local files only)
+    //   "untuned" - HuggingFaceTB/SmolLM2-135M-Instruct from the HF hub with the few-shot prompt
+    const SMOLLM_WORKER_CODE = `
+      const gens = { tuned: null, untuned: null };
+      const backends = { tuned: null, untuned: null };
+      let lib = null;
+      let constraintMod = null, tables = null;   // token tables for constrained decoding: built once, masks cached across calls
+
+      self.onmessage = async (e) => {
+        const { type, mode, systemAndShots, userPrompt, local, constrain, constraintUrl, vocabWords } = e.data;
+        const specId = (local && local.config && local.config.spec) || '';   // planner.json "spec": "v4" -> v4 grammar (scene_constraint.js)
+        if (type !== "generate") return;
+        try {
+          if (!lib) {
+            self.postMessage({ status: "progress", text: "Loading @huggingface/transformers...", pct: 10 });
+            lib = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0");
+            if (lib.env.backends && lib.env.backends.onnx && lib.env.backends.onnx.wasm) {
+              lib.env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? 4 : 1;
+            }
+          }
+          const { pipeline, env } = lib;
+          if (!gens[mode]) {
+            // transformers.js 3.4 ignores env.localModelPath for browser fetches (it fetches the bare relative id, which
+            // cannot resolve inside this blob: worker), so serve the local bundle through the "remote" path instead.
+            if (mode === "tuned") { env.allowLocalModels = false; env.allowRemoteModels = true; env.remoteHost = local.base; env.remotePathTemplate = "{model}/"; env.useBrowserCache = false; }
+            else { env.allowLocalModels = false; env.allowRemoteModels = true; env.remoteHost = "https://huggingface.co/"; env.remotePathTemplate = "{model}/resolve/{revision}/"; env.useBrowserCache = true; }
+            const hasWebGpu = typeof navigator !== "undefined" && !!navigator.gpu;
+            const modelId = mode === "tuned" ? local.modelId : "HuggingFaceTB/SmolLM2-135M-Instruct";
+            const cfg = (local && local.config) || {};
+            const attempts = [];
+            if (mode === "tuned") {
+              const dt = cfg.dtype || {};
+              if (hasWebGpu) for (const d of [].concat(dt.webgpu || ["q4f16", "fp16"])) attempts.push(["webgpu", d]);
+              for (const d of [].concat(dt.wasm || ["q8", "q4", "fp32"])) attempts.push(["wasm", d]);
+            } else {
+              if (hasWebGpu) attempts.push(["webgpu", "q4f16"]);
+              attempts.push(["wasm", "q4"]);
+            }
+            const progressCallback = (info) => {
+              if (info.status === "progress" && typeof info.progress === "number") {
+                self.postMessage({ status: "progress", text: "Downloading " + modelId + " (" + (info.file || "weights") + ")...", pct: Math.round(15 + info.progress * 0.55) });
+              }
+            };
+            let lastErr = null;
+            for (const [device, dtype] of attempts) {
+              try {
+                self.postMessage({ status: "progress", text: "Initializing " + modelId + " on " + device + " (" + dtype + ")...", pct: 72 });
+                gens[mode] = await pipeline("text-generation", modelId, { device, dtype, progress_callback: progressCallback });
+                backends[mode] = (device === "webgpu" ? "WebGPU" : "WASM") + " (" + dtype + ")";
+                break;
+              } catch (err) { lastErr = err; }
+            }
+            if (!gens[mode]) throw lastErr || new Error("planner failed to load");
+          }
+
+          self.postMessage({ status: "progress", text: "Planner generating scene graph...", pct: 85, backend: backends[mode] });
+          const t0 = performance.now();
+          const messages = [];
+          if (systemAndShots) messages.push({ role: "system", content: systemAndShots });
+          messages.push({ role: "user", content: userPrompt });
+          const maxNew = (local && local.config && local.config.max_new_tokens) || 320;
+          let rawText = null, estTokens = 0, constrainedInfo = null, constraintNote = null;
+          if (mode === "tuned" && constrain && constraintUrl && Array.isArray(vocabWords) && vocabWords.length) {
+            try {
+              if (!constraintMod) constraintMod = await import(constraintUrl);
+              if (!tables) {
+                self.postMessage({ status: "progress", text: "Building constrained-decoding token tables...", pct: 80, backend: backends[mode] });
+                const tb0 = performance.now();
+                const tjRes = await fetch(local.base + local.modelId + "/tokenizer.json");
+                if (!tjRes.ok) throw new Error("tokenizer.json not found in the bundle");
+                tables = constraintMod.buildTables({ tokenizerJson: await tjRes.json(), vocabWords, spec: specId });
+                self.postMessage({ status: "progress", text: "Token tables ready (" + Math.round(performance.now() - tb0) + " ms)", pct: 84, backend: backends[mode] });
+              }
+              self.postMessage({ status: "progress", text: "Planner generating scene graph (constrained)...", pct: 85, backend: backends[mode] });
+              // v4 grammar: token masking + whole-word lookahead (prefix-trap fix, scene_constraint.js generateLookahead); v3 stays plain token masking
+              let r;
+              try {
+                r = await constraintMod.generateConstrained(gens[mode].model, gens[mode].tokenizer, messages, tables, { maxNewTokens: maxNew, lookahead: !!tables.v4 });
+              } catch (laErr) {
+                if (!tables.v4) throw laErr;
+                constraintNote = "lookahead decoding failed (" + (laErr && laErr.message ? laErr.message : laErr) + "); used token masking only";
+                r = await constraintMod.generateConstrained(gens[mode].model, gens[mode].tokenizer, messages, tables, { maxNewTokens: maxNew });
+              }
+              rawText = r.text; estTokens = r.nTokens;
+              constrainedInfo = { deadEnds: r.deadEnds, maskMs: Math.round(r.maskMs), masks: tables.masks.size, lookahead: r.beams !== undefined, beams: r.beams, firstTokChanged: r.firstTokChanged };
+            } catch (cerr) {
+              constraintNote = "constrained decoding unavailable (" + (cerr && cerr.message ? cerr.message : cerr) + "); used unconstrained decoding";
+              rawText = null;
+            }
+          }
+          if (rawText === null) {
+            const out = await gens[mode](messages, {
+              max_new_tokens: maxNew,
+              do_sample: false,
+              return_full_text: false
+            });
+            rawText = Array.isArray(out) && out[0] ? out[0].generated_text : String(out);
+            // chat pipelines may return the whole conversation: keep only the assistant reply
+            if (Array.isArray(rawText)) { const last = rawText[rawText.length - 1]; rawText = last && typeof last.content === "string" ? last.content : JSON.stringify(rawText); }
+            estTokens = Math.max(1, Math.round(String(rawText).length / 3.6));
+          }
+          const elapsedSec = Math.max(0.05, (performance.now() - t0) / 1000);
+          self.postMessage({ status: "done", rawText: String(rawText), backend: backends[mode], elapsedSec: elapsedSec.toFixed(2), tokPerSec: Math.round(estTokens / elapsedSec), constrained: constrainedInfo, constraintNote });
+        } catch (err) {
+          self.postMessage({ status: "error", message: err && err.message ? err.message : String(err) });
+        }
+      };
+    `;
+
+    let llmWorker = null;
+    function runPlannerWorker(payload, onProgress) {
+      return new Promise((resolve, reject) => {
+        if (!llmWorker) {
+          const blob = new Blob([SMOLLM_WORKER_CODE], { type: "application/javascript" });
+          llmWorker = new Worker(URL.createObjectURL(blob), { type: "module" });
+        }
+        llmWorker.onmessage = (e) => {
+          const msg = e.data;
+          if (msg.status === "progress") onProgress(msg.text, msg.pct, msg.backend);
+          else if (msg.status === "done") resolve(msg);
+          else if (msg.status === "error") reject(new Error(msg.message));
+        };
+        llmWorker.onerror = (err) => reject(new Error(err.message || "Planner worker error"));
+        llmWorker.postMessage({ type: "generate", ...payload });
+      });
+    }
+
+    // Keep only scene-graph lines from whatever the model emitted (fences, chatter, repeated prompt)
+    function extractGraphText(raw) {
+      const keep = String(raw || "").replace(/\r/g, "").split("\n").map((l) => l.trim()).filter((l) =>
+        /^(setting\s*:|time\s*:|weather\s*:|layer\s+\w+\s*:|obj\s+\w+\s*:|rel\s+\S+\s+\S+|none$)/i.test(l));
+      const out = [], seen = new Set();
+      for (const l of keep) {
+        if (/^none$/i.test(l) && out.length) break;
+        if (seen.has(l)) continue; // small models like to loop on a line
+        seen.add(l); out.push(l);
+      }
+      // an untuned model often keeps going with a second example: stop at the second header line
+      const hdr = out.map((l, i) => (/^setting\s*:/i.test(l) ? i : -1)).filter((i) => i >= 0);
+      return (hdr.length > 1 ? out.slice(0, hdr[1]) : out).join("\n");
+    }
+
+    // Extracts and repairs slightly malformed JSON from untuned 135M models and logs every fix
+    function extractAndRepairSceneJson(rawText) {
+      const notes = [];
+      const text = String(rawText || "").trim();
+      const firstBrace = text.indexOf("{");
+      if (firstBrace === -1) {
+        throw new Error("Untuned model did not emit a JSON '{' block. Inspect Raw LLM Diagnostics tab.");
+      }
+
+      // Extract balanced or truncated JSON substring starting at firstBrace
+      let snippet = text.slice(firstBrace);
+      const stack = [];
+      let inString = false;
+      let escape = false;
+      let endIdx = -1;
+
+      for (let i = 0; i < snippet.length; i++) {
+        const ch = snippet[i];
+        if (escape) { escape = false; continue; }
+        if (ch === "\\") { escape = true; continue; }
+        if (ch === '"') { inString = !inString; continue; }
+        if (inString) continue;
+
+        if (ch === "{" || ch === "[") stack.push(ch);
+        else if (ch === "}" || ch === "]") {
+          stack.pop();
+          if (stack.length === 0) {
+            endIdx = i + 1;
+            break;
+          }
+        }
+      }
+
+      if (endIdx !== -1) {
+        snippet = snippet.slice(0, endIdx);
+      } else if (stack.length > 0) {
+        // Auto-close truncated brackets from max_new_tokens cutoff
+        if (inString) snippet += '"';
+        while (stack.length > 0) {
+          const open = stack.pop();
+          snippet += open === "{" ? "}" : "]";
+        }
+        notes.push("Auto-closed truncated trailing brackets.");
+      }
+
+      // Remove trailing commas before } or ]
+      const cleaned = snippet.replace(/,\s*([}\]])/g, "$1");
+      if (cleaned !== snippet) notes.push("Removed trailing JSON comma(s).");
+
+      const parsed = JSON.parse(cleaned);
+      const validPrims = new Set(["gradient", "silhouette", "ripples", "speckle", "perspective_grid"]);
+
+      if (!Array.isArray(parsed.bands) || parsed.bands.length === 0) {
+        parsed.bands = [
+          { id: "sky", y_end: 5, prim: "gradient", colors: ["#4fa8ff", "#c7f2ff"], sink: 0, reflect: 0 },
+          { id: "ground", y_end: 10, prim: "speckle", colors: ["#7bb661", "#5a9443"], sink: 1, reflect: 0 }
+        ];
+        notes.push("Synthesized missing bands[] array.");
+      }
+
+      // Normalize bands
+      parsed.bands.forEach((b, idx) => {
+        b.id = String(b.id || `band_${idx}`);
+        b.y_end = idx === parsed.bands.length - 1 ? 10 : Math.max(1, Math.min(9.5, Number(b.y_end ?? ((idx + 1) * (10 / parsed.bands.length)))));
+        if (!validPrims.has(b.prim)) {
+          notes.push(`Mapped unknown prim "${b.prim}" -> "speckle" on band "${b.id}".`);
+          b.prim = idx === 0 ? "gradient" : "speckle";
+        }
+        if (!Array.isArray(b.colors) || b.colors.length < 2) {
+          b.colors = idx === 0 ? ["#475569", "#94a3b8"] : ["#8c583a", "#693f26"];
+          notes.push(`Filled default hex palette on band "${b.id}".`);
+        }
+        b.sink = Math.max(0, Math.min(2, Number(b.sink ?? 0)));
+        b.reflect = Math.max(0, Math.min(2, Number(b.reflect ?? 0)));
+      });
+
+      if (!Array.isArray(parsed.objects)) {
+        parsed.objects = [];
+        notes.push("Initialized empty objects[] array.");
+      }
+
+      const fallbackBandId = parsed.bands[parsed.bands.length - 1].id;
+      parsed.objects.forEach((o, idx) => {
+        o.id = String(o.id || `obj_${idx + 1}`);
+        o.prompt = String(o.prompt || o.name || o.id).replace(/_/g, " ");
+        o.size = Math.max(1, Math.min(4, Math.round(Number(o.size ?? 2))));
+        o.seed = Number(o.seed ?? (10 + idx * 13));
+        if (o.parent) {
+          if (!o.rel && o.rx === undefined) {
+            o.rel = "on";
+            notes.push(`Defaulted child "${o.id}" relation to rel:"${o.rel}".`);
+          }
+        } else {
+          const bandExists = parsed.bands.some((b) => b.id === o.band);
+          if (!bandExists) {
+            notes.push(`Re-bound "${o.id}" from unknown band "${o.band}" -> "${fallbackBandId}".`);
+            o.band = fallbackBandId;
+          }
+          o.x = Math.max(1, Math.min(9, Number(o.x ?? (2 + idx * 2))));
+          o.d = Math.max(1, Math.min(9, Number(o.d ?? 5.5)));
+        }
+      });
+
+      if (notes.length === 0) notes.push("Zero schema repairs needed — valid JSON directly from untuned SmolLM2-135M!");
+      return { spec: parsed, notes };
+    }
+
+    // ============================================================================
+    // 7. BUILT-IN FALLBACK SPRITES (Instant 0-MB Preview Before ONNX Runs)
+    // ============================================================================
+
+    // ============================================================================
+
+    // ============================================================================
+    // 10. SPRITE COMPOSITOR (Reflections, Shadows, Sink Dither)
+    // ============================================================================
+
+    // ============================================================================
+    // 11. UI WIRING, SPRITE GALLERY, DRAG-AND-DROP, & LIVE BENCHMARK ACTIONS
+    // ============================================================================
+    const canvas = document.getElementById("sceneCanvas");
+    const ctx = canvas.getContext("2d");
+    const offscreen = document.createElement("canvas");
+    offscreen.width = NATIVE_W;
+    offscreen.height = NATIVE_H;
+    const offCtx = offscreen.getContext("2d");
+    const frameImageData = offCtx.createImageData(NATIVE_W, NATIVE_H);
+
+    const state = {
+      anim: { playing: true, tick: 0, acc: 0, last: null },   // deterministic animation clock: integer tick, FPS ticks per second
+      priors: null,
+      activePreset: "livingRoom",
+      spec: JSON.parse(JSON.stringify(SCENE_PRESETS.livingRoom.spec)),
+      resolvedBands: [],
+      sortedObjects: [],
+      hoveredId: null,
+      draggingId: null,
+      settings: {
+        sMin: 0.65,
+        sMax: 1.25,
+        maxClamp: 3,
+        integerClamp: true,
+        hierarchyScaleCoupling: true,
+        smartAlphaContact: true,
+        showGuides: true,
+        animateShimmer: true,
+        repulsion: true
+      }
+    };
+
+    const jsonEditor = document.getElementById("jsonEditor");
+    const fewShotEditor = document.getElementById("fewShotEditor");
+    const rawLlmOutput = document.getElementById("rawLlmOutput");
+    const repairSummaryBox = document.getElementById("repairSummaryBox");
+    const scenePromptInput = document.getElementById("scenePromptInput");
+    const pixelModelSelect = document.getElementById("pixelModelSelect");
+    const statusBanner = document.getElementById("statusBanner");
+    const layerTableBody = document.getElementById("layerTableBody");
+    const objectCountBadge = document.getElementById("objectCountBadge");
+    const spriteHud = document.getElementById("spriteHud");
+    const spriteGallery = document.getElementById("spriteGallery");
+    const vocabWarnText = document.getElementById("vocabWarnText");
+
+    fewShotEditor.value = DEFAULT_FEW_SHOT_PROMPT;
+    const graphEditor = document.getElementById("graphEditor");
+    const compileNotesBox = document.getElementById("compileNotes");
+    const plannerInfo = document.getElementById("plannerInfo");
+
+    // Detect WebGPU availability for header badge
+    (async function checkGpu() {
+      const pill = document.getElementById("gpuStatusPill");
+      if (navigator.gpu) {
+        try {
+          const adapter = await navigator.gpu.requestAdapter();
+          if (adapter) {
+            pill.textContent = "WebGPU Available (+WASM Fallback)";
+            pill.className = "text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+            return;
+          }
+        } catch (_) {}
+      }
+      pill.textContent = "WASM CPU Fallback Mode";
+      pill.className = "text-[11px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30";
+    })();
+
+    function showStatus(message, type = "info") {
+      statusBanner.classList.remove("hidden", "bg-rose-500/15", "border-rose-500/40", "text-rose-200", "bg-emerald-500/15", "border-emerald-500/40", "text-emerald-200");
+      statusBanner.classList.add(
+        type === "error" ? "bg-rose-500/15" : "bg-emerald-500/15",
+        type === "error" ? "border-rose-500/40" : "border-emerald-500/40",
+        type === "error" ? "text-rose-200" : "text-emerald-200"
+      );
+      statusBanner.textContent = message;
+      if (type !== "error") {
+        clearTimeout(showStatus._t);
+        showStatus._t = setTimeout(() => statusBanner.classList.add("hidden"), 3500);
+      }
+    }
+
+    function setProgress(text, pct, timing = "") {
+      const wrap = document.getElementById("pipelineProgressWrap");
+      if (!text) {
+        wrap.classList.add("hidden");
+        return;
+      }
+      wrap.classList.remove("hidden");
+      document.getElementById("pipelineStatusText").textContent = text;
+      document.getElementById("pipelineTimingText").textContent = timing;
+      document.getElementById("pipelineProgressBar").style.width = `${Math.max(5, Math.min(100, pct))}%`;
+    }
+
+    function syncEditorFromSpec(fromCompiler = false) {
+      jsonEditor.value = JSON.stringify(state.spec, null, 2);
+      state.fromGraph = fromCompiler; // manual JSON edits / drags / quick-add detach the spec from the graph text
+    }
+
+    function recomputeLayout() {
+      const variant = pixelModelSelect.value;
+      state.resolvedBands = resolveBandGeometry(Array.isArray(state.spec.bands) ? state.spec.bands : []);
+      state.sortedObjects = seatFarObjects(solveSceneLayout(state.spec, state.resolvedBands, state.settings, variant), NATIVE_W);
+      // figure / ground: shift a band away from the (real, generated) sprites standing on it when they are too close in lightness
+      if (AESTHETICS) separateFigureGround(state.resolvedBands, state.sortedObjects,
+        (it) => pixelArtEngine.liveSpriteCache.has(`${variant}|${String(it.prompt || "object").trim().toLowerCase()}|${Number(it.seed ?? 1)}`));
+      renderInspectorTable();
+      renderSpriteGallery();
+    }
+
+    function renderSpriteGallery() {
+      spriteGallery.innerHTML = "";
+      const allOov = new Set();
+
+      state.sortedObjects.forEach((item) => {
+        (item.sprite.oov || []).forEach((w) => allOov.add(w));
+
+        const card = document.createElement("div");
+        card.className = "bg-slate-950/80 border border-slate-800 rounded-xl p-2 flex items-center gap-2.5";
+
+        const thumb = document.createElement("canvas");
+        thumb.width = 16;
+        thumb.height = 16;
+        thumb.className = "pixel-canvas w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 shrink-0";
+        const tCtx = thumb.getContext("2d");
+        const img = tCtx.createImageData(16, 16);
+        img.data.set(item.sprite.rgba);
+        tCtx.putImageData(img, 0, 0);
+
+        // Draw subtle cyan dot on detected support surface (rx, ry) on thumbnail
+        const meta = document.createElement("div");
+        meta.className = "min-w-0 flex-1";
+        meta.innerHTML = `
+          <div class="text-[11px] font-semibold text-slate-200 truncate" title="${item.prompt}">${item.prompt}</div>
+          <div class="text-[10px] font-mono text-slate-400 truncate">${item.sprite.source} • s:${item.seed}</div>
+        `;
+
+        const rerollBtn = document.createElement("button");
+        rerollBtn.className = "px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-cyan-300 border border-slate-700 shrink-0";
+        rerollBtn.textContent = "Seed+";
+        rerollBtn.title = "Increment seed and regenerate 16×16 sprite";
+        rerollBtn.addEventListener("click", async () => {
+          item.raw.seed = Number(item.raw.seed ?? 1) + 1;
+          syncEditorFromSpec();
+          if (pixelArtEngine.session) {
+            await diffuseSingleObject(item.raw);
+          } else {
+            recomputeLayout();
+          }
+        });
+
+        card.appendChild(thumb);
+        card.appendChild(meta);
+        card.appendChild(rerollBtn);
+        spriteGallery.appendChild(card);
+      });
+
+      vocabWarnText.textContent = allOov.size > 0
+        ? `OOV words ignored as <unk>: ${Array.from(allOov).join(", ")}`
+        : "";
+    }
+
+    function renderInspectorTable() {
+      objectCountBadge.textContent = `${state.sortedObjects.length} sprite${state.sortedObjects.length === 1 ? "" : "s"}`;
+      layerTableBody.innerHTML = "";
+
+      state.sortedObjects.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        const active = state.hoveredId === item.id || state.draggingId === item.id;
+        tr.className = `transition cursor-pointer ${active ? "bg-cyan-500/15 text-white" : "text-slate-300 hover:bg-slate-800/60"}`;
+
+        const placement = item.isChild
+          ? `<span class="text-amber-300">${item.rel || "on"}:${item.parent.id}</span> <span class="text-slate-500">(${item.rx.toFixed(1)},${item.ry.toFixed(1)})</span> <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-200">${item.contactMethod}</span>`
+          : `<span class="text-cyan-300">${item.band.id}</span> <span class="text-slate-500">(x:${item.xNorm.toFixed(1)}, d:${item.dNorm.toFixed(1)})</span>`;
+
+        tr.innerHTML = `
+          <td class="py-2 pr-2 text-slate-500">${idx + 1}</td>
+          <td class="py-2 px-2 font-medium text-slate-100">${item.id}</td>
+          <td class="py-2 px-2">${placement}</td>
+          <td class="py-2 px-2 text-slate-300">${item.yFoot}px</td>
+          <td class="py-2 px-2"><span class="text-indigo-300 font-semibold">${item.scale}×</span> <span class="text-[10px] px-1.5 py-0.5 rounded ${/Inflated/.test(item.scaleRule || "") ? "bg-fuchsia-500/20 text-fuchsia-200" : (/0\.5×/.test(item.scaleRule || "") ? "bg-cyan-500/20 text-cyan-200" : "bg-slate-800 text-slate-400")}">${item.scaleRule || ""}</span></td>
+          <td class="py-2 pl-2 text-slate-400">${item.sprite.source}</td>
+        `;
+        tr.addEventListener("mouseenter", () => { state.hoveredId = item.id; });
+        tr.addEventListener("mouseleave", () => { if (!state.draggingId) state.hoveredId = null; });
+        layerTableBody.appendChild(tr);
+      });
+    }
+
+
+    // ============================================================================
+    // 11b. SCENE GRAPH -> SPEC (scene_compiler.js)
+    // ============================================================================
+    const PRESET_GRAPHS = {
+      livingRoom: `setting: living room | time: day | weather: clear
+layer wall: wall
+layer floor: wooden floor
+obj sofa: red sofa [medium]
+obj cats: orange cat x2 [tiny]
+obj cat2: orange cat [tiny]
+obj branch: tree branch [medium]
+obj lamp: floor lamp [small]
+obj plant: potted plant [small]
+rel cats on sofa
+rel cat2 hang branch
+rel branch on wall
+rel lamp right_of sofa
+rel plant left_of sofa`,
+      beach: `setting: beach | time: day | weather: clear
+layer sky: blue sky
+layer far: snowy mountains
+layer water: ocean
+layer ground: sand
+obj boat: white sailboat [medium]
+obj house: wooden house [large]
+obj palm: palm tree [medium]
+obj crab: red crab [tiny]
+obj cat: orange cat [tiny]
+rel boat on water
+rel boat behind house
+rel house on ground
+rel palm near house
+rel cat on boat
+rel crab in_front_of house`,
+      rainyStreet: `setting: street | time: night | weather: rain
+layer sky: dark sky
+layer far: city skyline
+layer ground: road
+obj knight: side-view knight with sword [small]
+obj car: red car [medium]
+obj lamp: street lamp [small]
+rel knight near car
+rel lamp left_of knight
+rel car on ground`,
+      snowValley: `setting: valley | time: dusk | weather: snow
+layer sky: orange sky
+layer far: snowy mountains
+layer water: frozen lake
+layer ground: snow
+obj hero: front-view mage [small]
+obj fire: campfire [tiny]
+obj pines: pine tree x3 [medium]
+rel hero next_to fire
+rel pines behind hero
+rel hero on ground`,
+      shipNest: `setting: harbor | time: day | weather: clear
+layer sky: blue sky
+layer water: ocean
+obj ship: side-view wooden ship [large]
+obj table: wooden table [medium]
+obj cup: red cup [tiny]
+rel ship on water
+rel table on ship
+rel cup on table`,
+    };
+    state.seed = 1;
+    state.fromGraph = false;
+    let compileSeq = 0;
+
+    // mini-pixel-art vocab (word list) for the repair pass and the constrained decoder: fetched once in the background, null if unavailable
+    let sceneVocabCache = null;
+    const sceneVocabPromise = (async () => {
+      try {
+        const r = await fetch(`${HF_PIXEL_BASE}/vocab.json`);
+        if (!r.ok) throw new Error(String(r.status));
+        const words = Object.keys(await r.json());
+        sceneVocabCache = { words, set: new Set(words) };
+      } catch (_) { sceneVocabCache = null; }
+      return sceneVocabCache;
+    })();
+    async function sceneVocabSet() {
+      if (sceneVocabCache) return sceneVocabCache.set;
+      const v = await Promise.race([sceneVocabPromise, new Promise((res) => setTimeout(() => res(null), 2500))]);
+      return v ? v.set : null;
+    }
+    async function sceneVocabWords() {
+      const v = await sceneVocabPromise;
+      return v ? v.words : null;
+    }
+    const constrainToggle = document.getElementById("constrainToggle");
+
+    function showCompileNotes(res, graph) {
+      const lines = [];
+      const warn = res.notes.filter((n) => n.level === "warn");
+      const info = res.notes.filter((n) => n.level !== "warn");
+      lines.push(`<span class="text-slate-400">${graph.objs.length} obj / ${graph.layers.length} layer / ${graph.rels.length} rel -> ${res.spec.bands.length} bands, ${res.spec.objects.length} sprites • ${res.meta.indoor ? "indoor" : "outdoor"} • ${res.meta.time}/${res.meta.weather}</span>`);
+      warn.forEach((n) => lines.push(`<span class="text-amber-300">! ${n.text.replace(/</g, "&lt;")}</span>`));
+      info.forEach((n) => lines.push(`<span class="text-slate-400">• ${n.text.replace(/</g, "&lt;")}</span>`));
+      compileNotesBox.innerHTML = lines.join("<br>");
+    }
+
+    async function compileFromGraph() {
+      const seq = ++compileSeq;
+      await priorsReady;
+      const vocab = await sceneVocabSet();   // null when the vocab could not be fetched: repair then skips the vocab rules
+      const useSprite = !!pixelArtEngine.session;
+      // automatic repair pass (lowercase, drop OOV words / invalid rels / surface objs, defaults ...) runs before parsing; repairs show up as notes
+      const res = await compileScene(graphEditor.value, {
+        seed: state.seed,
+        repair: true,
+        vocab,
+        spec: planner.config && planner.config.spec,   // planner.json "spec": "v4" selects the v4 grammar / fallbacks (v3 stays the default)
+        priors: state.priors,
+        getLayerColors: useSprite ? makeSpriteLayerColors(pixelArtEngine, { variant: pixelModelSelect.value }) : undefined,
+        aesthetics: AESTHETICS   // colour grading (scene_aesthetics.js); ?grade=0 = old colours
+      });
+      if (seq !== compileSeq) return res; // a newer compile superseded this one
+      const graph = parseSceneGraph(res.meta.repairedText ?? graphEditor.value);
+      state.spec = res.spec;
+      state.lastCompile = res;
+      syncEditorFromSpec(true);
+      recomputeLayout();
+      showCompileNotes(res, graph);
+      return res;
+    }
+    // optional vocab_priors.json next to the page (anim / far-shape fallbacks); absence is fine
+    const priorsReady = loadVocabPriors(new URL("./vocab_priors.json", location.href).href).then((p) => { state.priors = p; return p; }).catch(() => null);
+    let compileTimer = null;
+    graphEditor.addEventListener("input", () => {
+      clearTimeout(compileTimer);
+      compileTimer = setTimeout(() => { compileFromGraph(); }, 250);
+    });
+    document.getElementById("btnCompile").addEventListener("click", () => compileFromGraph());
+    document.getElementById("btnReseed").addEventListener("click", () => {
+      state.seed += 1;
+      compileFromGraph();
+      showStatus(`Re-rolled layout with compiler seed ${state.seed}.`);
+    });
+
+    // After the sprite model is loaded, re-derive layer colours from sprites (only if the spec still comes from the graph)
+    async function maybeRecompileWithSpriteColors() {
+      if (state.fromGraph && graphEditor.value.trim()) await compileFromGraph();
+    }
+
+    // ---- planner bundle detection (webapp/models/smollm2-scene/)
+    const PLANNER_BASE = new URL("../models/", location.href).href;
+    const PLANNER_ID = (new URLSearchParams(location.search).get("planner") || "smollm2-scene").replace(/[^a-z0-9_-]/gi, "");
+    const planner = { tuned: false, config: {} };
+    (async function detectPlanner() {
+      const pill = document.getElementById("llmModelPill");
+      try {
+        const r = await fetch(`${PLANNER_BASE}${PLANNER_ID}/config.json`, { cache: "no-cache" });
+        if (!r.ok) throw new Error("missing");
+        await r.json();
+        planner.tuned = true;
+        try {
+          const c = await fetch(`${PLANNER_BASE}${PLANNER_ID}/planner.json`, { cache: "no-cache" });
+          if (c.ok) planner.config = await c.json();
+        } catch (_) {}
+      } catch (_) { planner.tuned = false; }
+      pill.textContent = planner.tuned ? "Planner: tuned bundle found (idle)" : "Planner: untuned few-shot (no tuned bundle)";
+      pill.className = planner.tuned
+        ? "text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+        : "text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700";
+      plannerInfo.textContent = planner.tuned
+        ? `Planner: tuned SmolLM2 from models/${PLANNER_ID}/ (local files).`
+        : `Planner: no tuned bundle at models/${PLANNER_ID}/ — Plan uses the untuned SmolLM2-135M few-shot. You can also type a scene graph directly.`;
+    })();
+
+    // ============================================================================
+    // 12. LIVE DIFFUSION & SMOLLM2 ACTIONS
+    // ============================================================================
+    async function diffuseSingleObject(rawObj) {
+      const variant = pixelModelSelect.value;
+      try {
+        setProgress(`Diffusing "${rawObj.prompt}" (seed ${rawObj.seed ?? 1})...`, 80);
+        const t0 = performance.now();
+        await pixelArtEngine.ensureModel(variant, (txt, pct) => setProgress(txt, pct));
+        await pixelArtEngine.generateSprite(variant, rawObj.prompt, Number(rawObj.seed ?? 1));
+        const ms = Math.round(performance.now() - t0);
+        recomputeLayout();
+        setProgress("", 100);
+        showStatus(`Generated "${rawObj.prompt}" in ${ms} ms on ${pixelArtEngine.providerUsed}.`);
+      } catch (err) {
+        setProgress("", 0);
+        showStatus(`ONNX Sprite Error: ${err.message}`, "error");
+      }
+    }
+
+    async function diffuseCurrentSceneSprites() {
+      const variant = pixelModelSelect.value;
+      if (!Array.isArray(state.spec.objects) || state.spec.objects.length === 0) return;
+
+      const tStart = performance.now();
+      await pixelArtEngine.ensureModel(variant, (txt, pct) => setProgress(txt, pct));
+
+      const pill = document.getElementById("pixelModelPill");
+      pill.textContent = `Sprites: ${variant} (${pixelArtEngine.providerUsed})`;
+      pill.className = "text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30";
+
+      setProgress("Deriving layer colours from sprites...", 66);
+      await maybeRecompileWithSpriteColors();
+      const objs = Array.isArray(state.spec.objects) ? state.spec.objects : [];
+
+      for (let i = 0; i < objs.length; i++) {
+        const obj = objs[i];
+        const seed = Number(obj.seed ?? (11 + i * 11));
+        obj.seed = seed;
+        const basePct = 68 + Math.round((i / objs.length) * 30);
+        await pixelArtEngine.generateSprite(variant, obj.prompt, seed, (step, total) => {
+          setProgress(`Diffusing [${i + 1}/${objs.length}] "${obj.prompt}" (Euler step ${step}/${total})...`, basePct);
+        });
+        recomputeLayout();
+      }
+
+      const totalSec = ((performance.now() - tStart) / 1000).toFixed(2);
+      setProgress("", 100);
+      showStatus(`Diffused ${objs.length} sprites with AnticPan/mini-pixel-art (${variant} • ${pixelArtEngine.providerUsed}) in ${totalSec}s!`);
+    }
+
+    async function planSceneWithSmolLM2() {
+      const prompt = scenePromptInput.value.trim();
+      if (!prompt) {
+        showStatus("Enter a natural-language scene prompt first.", "error");
+        return false;
+      }
+      const tuned = planner.tuned;
+      const llmPill = document.getElementById("llmModelPill");
+      llmPill.textContent = tuned ? "Planner: running tuned bundle..." : "Planner: running untuned SmolLM2-135M...";
+      llmPill.className = "text-[11px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-500/40";
+
+      const result = await runPlannerWorker({
+        mode: tuned ? "tuned" : "untuned",
+        systemAndShots: tuned ? (planner.config.system || "") : fewShotEditor.value,
+        userPrompt: prompt,
+        local: { base: PLANNER_BASE, modelId: PLANNER_ID, config: planner.config },
+        constrain: tuned && constrainToggle.checked,
+        constraintUrl: new URL("./scene_constraint.js", location.href).href,
+        vocabWords: (tuned && constrainToggle.checked) ? await sceneVocabWords() : null
+      }, (txt, pct, backend) => setProgress(txt, pct, backend || ""));
+
+      rawLlmOutput.value = result.rawText;
+      llmPill.textContent = `Planner: ${tuned ? "tuned" : "untuned"} SmolLM2 ${result.backend} (${result.tokPerSec} tok/s${result.constrained ? (result.constrained.lookahead ? ", constrained+lookahead" : ", constrained") : ""})`;
+      if (result.constraintNote) showStatus(result.constraintNote, "error");
+      const graphText = extractGraphText(result.rawText);
+      repairSummaryBox.textContent = graphText ? "Extracted scene-graph lines from the raw output (see Scene Graph tab for compiler notes)." : "No scene-graph lines found in the raw output.";
+      graphEditor.value = graphText || "none";
+      state.seed = 1;
+      await compileFromGraph();
+      return true;
+    }
+
+    document.getElementById("btnDiffuseOnly").addEventListener("click", async () => {
+      try {
+        await diffuseCurrentSceneSprites();
+      } catch (err) {
+        setProgress("", 0);
+        showStatus(`mini-pixel-art ONNX Error: ${err.message}`, "error");
+      }
+    });
+
+    document.getElementById("btnPlanOnly").addEventListener("click", async () => {
+      try {
+        await planSceneWithSmolLM2();
+        setProgress("", 100);
+        showStatus("Planned scene graph and compiled it. Edit the Scene Graph tab to adjust; raw model output is in Raw LLM Diagnostics.");
+      } catch (err) {
+        setProgress("", 0);
+        showStatus(`SmolLM2 Planning Error: ${err.message}`, "error");
+      }
+    });
+
+    document.getElementById("btnEndToEnd").addEventListener("click", async () => {
+      try {
+        await planSceneWithSmolLM2();
+        await diffuseCurrentSceneSprites();
+      } catch (err) {
+        setProgress("", 0);
+        showStatus(`Pipeline Error: ${err.message}`, "error");
+      }
+    });
+
+    // ============================================================================
+    // 13. VECTOR GUIDES, POINTER DRAGGING, & TAB / CONTROL LISTENERS
+    // ============================================================================
+    function resizeDisplayCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const targetW = Math.max(192, Math.floor(rect.width * dpr));
+      const targetH = Math.max(128, Math.floor(rect.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+    }
+
+    function drawVectorGuides() {
+      const scaleX = canvas.width / NATIVE_W;
+      const scaleY = canvas.height / NATIVE_H;
+      ctx.save();
+
+      if (state.settings.showGuides) {
+        ctx.font = `${Math.max(10, Math.round(11 * (canvas.width / 640)))}px "JetBrains Mono", monospace`;
+        for (const band of state.resolvedBands) {
+          if (band.isOverlay) continue;
+          const yPx = band.yEndPx * scaleY;
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.40)";
+          ctx.lineWidth = Math.max(1, scaleX * 0.3);
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(0, yPx);
+          ctx.lineTo(canvas.width, yPx);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+          const tag = `${band.id} [y:${band.yTopNorm}..${band.yEndNorm}]` + (band.prim === "silhouette" ? (validShape(band) ? " ~sprite" : " ~noise") : "");
+          const tw = ctx.measureText(tag).width + 10;
+          ctx.fillRect(6, band.yTopPx * scaleY + 5, tw, 18);
+          ctx.fillStyle = "#7dd3fc";
+          ctx.fillText(tag, 11, band.yTopPx * scaleY + 17);
+        }
+      }
+
+      for (const item of state.sortedObjects) {
+        const isActive = item.id === state.hoveredId || item.id === state.draggingId;
+        if (!state.settings.showGuides && !isActive) continue;
+
+        const rx = item.xBox * scaleX;
+        const ry = item.yBox * scaleY;
+        const rw = item.trimW * scaleX;
+        const rh = item.trimH * scaleY;
+
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = isActive ? 2 : 1.2;
+        ctx.strokeStyle = item.isChild
+          ? (isActive ? "#fbbf24" : "rgba(251, 191, 36, 0.65)")
+          : (isActive ? "#22d3ee" : "rgba(34, 211, 238, 0.50)");
+        ctx.strokeRect(rx, ry, rw, rh);
+        ctx.setLineDash([]);
+
+        if (item.isChild && item.parent) {
+          const ax = (item.parent.xBox + (item.rx / 10) * item.parent.trimW) * scaleX;
+          const ay = (item.parent.yBox + (item.ry / 10) * item.parent.trimH) * scaleY;
+          ctx.fillStyle = "#fbbf24";
+          ctx.beginPath();
+          ctx.arc(ax, ay, Math.max(3.5, scaleX * 0.85), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const footY = item.yFoot * scaleY;
+          ctx.strokeStyle = "#34d399";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(rx - 3, footY);
+          ctx.lineTo(rx + rw + 3, footY);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    function updateHud() {
+      const targetId = state.draggingId || state.hoveredId;
+      const item = state.sortedObjects.find((o) => o.id === targetId);
+      if (!item) {
+        spriteHud.classList.add("hidden");
+        return;
+      }
+      spriteHud.classList.remove("hidden");
+      if (item.isChild) {
+        spriteHud.innerHTML = `<span class="text-amber-300 font-semibold">${item.id}</span> • ${item.contactMethod} on <span class="text-white">${item.parent.id}</span> • anchor:(${item.rx.toFixed(1)}, ${item.ry.toFixed(1)})`;
+      } else {
+        spriteHud.innerHTML = `<span class="text-cyan-300 font-semibold">${item.id}</span> • band:<span class="text-white">${item.band.id}</span> • (x:${item.xNorm.toFixed(1)}, d:${item.dNorm.toFixed(1)}) • scale:${item.scale}×`;
+      }
+    }
+
+    // Drag-to-move lives in scene_render.js (shared with simple.html): roots change (x, d), children their contact override (rx, ry).
+    attachSceneDrag(canvas, {
+      getObjects: () => state.sortedObjects,
+      getRaw: (id) => (state.spec.objects || []).find((o) => String(o.id) === id) || null,
+      onStart: (hit) => { state.draggingId = hit.id; state.hoveredId = hit.id; updateHud(); renderInspectorTable(); },
+      onMove: () => { syncEditorFromSpec(); recomputeLayout(); updateHud(); },
+      onHover: (hit) => { state.hoveredId = hit ? hit.id : null; updateHud(); renderInspectorTable(); },
+      onEnd: () => { state.draggingId = null; updateHud(); renderInspectorTable(); }
+    });
+
+    // Preset buttons (each loads a scene graph, which the compiler turns into a spec)
+    async function loadPreset(key) {
+      const preset = SCENE_PRESETS[key];
+      if (!PRESET_GRAPHS[key]) return;
+      state.activePreset = key;
+      if (preset) scenePromptInput.value = preset.prompt;
+      graphEditor.value = PRESET_GRAPHS[key];
+      state.seed = 1;
+      document.querySelectorAll(".preset-btn").forEach((b) => {
+        const isAct = b.getAttribute("data-preset") === key;
+        b.className = isAct
+          ? "preset-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-cyan-500/20 text-cyan-200 border border-cyan-500/40"
+          : "preset-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-800";
+      });
+      await compileFromGraph();
+    }
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => loadPreset(btn.getAttribute("data-preset")));
+    });
+
+    // Right-panel Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-tab");
+        document.querySelectorAll(".tab-pane").forEach((p) => {
+          p.classList.toggle("hidden", p.id !== target);
+          p.classList.toggle("flex", p.id === target);
+        });
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          const active = b.getAttribute("data-tab") === target;
+          b.className = active
+            ? "tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-500/40"
+            : "tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700";
+        });
+      });
+    });
+
+    document.getElementById("resetFewShotBtn").addEventListener("click", () => {
+      fewShotEditor.value = DEFAULT_FEW_SHOT_PROMPT;
+      showStatus("Reset few-shot prompt to default.");
+    });
+
+    jsonEditor.addEventListener("input", () => {
+      try {
+        const parsed = JSON.parse(jsonEditor.value);
+        if (!parsed || !Array.isArray(parsed.bands) || !Array.isArray(parsed.objects)) return;
+        state.spec = parsed;
+        statusBanner.classList.add("hidden");
+        recomputeLayout();
+      } catch (err) {
+        showStatus(`JSON Syntax Error: ${err.message}`, "error");
+      }
+    });
+
+    document.getElementById("formatJsonBtn").addEventListener("click", () => {
+      try {
+        state.spec = JSON.parse(jsonEditor.value);
+        syncEditorFromSpec();
+        recomputeLayout();
+        showStatus("Formatted Scene JSON.");
+      } catch (err) {
+        showStatus(`Invalid JSON: ${err.message}`, "error");
+      }
+    });
+
+    document.getElementById("copyJsonlBtn").addEventListener("click", () => {
+      const record = {
+        messages: [
+          { role: "user", content: scenePromptInput.value.trim() },
+          { role: "assistant", content: graphEditor.value.trim() }
+        ]
+      };
+      const temp = document.createElement("textarea");
+      temp.value = JSON.stringify(record);
+      temp.style.position = "fixed";
+      temp.style.left = "-9999px";
+      document.body.appendChild(temp);
+      temp.focus();
+      temp.select();
+      try {
+        document.execCommand("copy");
+        showStatus("Copied prompt + scene-graph JSONL record to clipboard!");
+      } catch (_) {
+        showStatus("Copy failed in this iframe; select JSON manually.", "error");
+      } finally {
+        document.body.removeChild(temp);
+      }
+    });
+
+    // Quick-add bar
+    document.getElementById("quickAddBar").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-spawn]");
+      if (!btn) return;
+      const tpl = JSON.parse(btn.getAttribute("data-spawn"));
+      const nonOverlayBands = state.resolvedBands.filter((b) => !b.isOverlay);
+      const targetBand = nonOverlayBands[nonOverlayBands.length - 1] || state.resolvedBands[0];
+      const idx = (state.spec.objects || []).length + 1;
+      const newObj = {
+        id: `sp_${idx}`,
+        prompt: tpl.prompt,
+        size: tpl.size,
+        seed: 10 + idx * 7
+      };
+
+      if (tpl.rel) {
+        const host = (state.spec.objects || []).find((o) => !o.parent && Number(o.size) >= 3);
+        if (host) {
+          newObj.parent = host.id;
+          newObj.rel = tpl.rel;
+        } else {
+          newObj.band = targetBand.id;
+          newObj.x = 5.0;
+          newObj.d = 6.5;
+        }
+      } else {
+        newObj.band = targetBand.id;
+        newObj.x = Number((2.0 + ((idx * 2.1) % 6.5)).toFixed(1));
+        newObj.d = Number((4.2 + ((idx * 1.6) % 4.5)).toFixed(1));
+      }
+
+      state.spec.objects.push(newObj);
+      syncEditorFromSpec();
+      recomputeLayout();
+      if (pixelArtEngine.session) {
+        await diffuseSingleObject(newObj);
+      }
+    });
+
+    // Toggle Contact Mode: Smart Alpha Ledge vs Naive Bounding-Box Top
+    // Toggle Hierarchy Scale Coupling (capacity-aware host inflation / child fitting) vs independent perspective scales
+    const toggleHierarchyScaleBtn = document.getElementById("toggleHierarchyScaleBtn");
+    toggleHierarchyScaleBtn.addEventListener("click", () => {
+      state.settings.hierarchyScaleCoupling = !state.settings.hierarchyScaleCoupling;
+      toggleHierarchyScaleBtn.textContent = state.settings.hierarchyScaleCoupling ? "Hierarchy Scale: Coupled" : "Hierarchy Scale: Independent";
+      toggleHierarchyScaleBtn.className = state.settings.hierarchyScaleCoupling
+        ? "px-2.5 py-1 rounded-lg text-xs font-medium bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-500/40 hover:bg-fuchsia-500/30 transition"
+        : "px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/20 text-rose-200 border border-rose-500/40 hover:bg-rose-500/30 transition";
+      recomputeLayout();
+    });
+
+    const toggleContactModeBtn = document.getElementById("toggleContactModeBtn");
+    toggleContactModeBtn.addEventListener("click", () => {
+      state.settings.smartAlphaContact = !state.settings.smartAlphaContact;
+      toggleContactModeBtn.textContent = state.settings.smartAlphaContact
+        ? "Contact: Smart Alpha Ledge"
+        : "Contact: Naive Box Top";
+      toggleContactModeBtn.className = state.settings.smartAlphaContact
+        ? "px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500/20 text-amber-200 border border-amber-500/40 hover:bg-amber-500/30 transition"
+        : "px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/20 text-rose-200 border border-rose-500/40 hover:bg-rose-500/30 transition";
+      recomputeLayout();
+    });
+
+    const toggleOverlayBtn = document.getElementById("toggleOverlayBtn");
+    toggleOverlayBtn.addEventListener("click", () => {
+      state.settings.showGuides = !state.settings.showGuides;
+      toggleOverlayBtn.textContent = state.settings.showGuides ? "Guides: On" : "Guides: Off";
+      toggleOverlayBtn.className = state.settings.showGuides
+        ? "px-2.5 py-1 rounded-lg text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 transition"
+        : "px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 transition";
+    });
+
+    const togglePlayBtn = document.getElementById("togglePlayBtn");
+    function setPlaying(on) {
+      state.anim.playing = !!on;
+      state.anim.last = null;
+      togglePlayBtn.textContent = on ? "Animation: Playing" : "Animation: Paused";
+      togglePlayBtn.className = on
+        ? "px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 hover:bg-emerald-500/30 transition"
+        : "px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-600 transition";
+    }
+    togglePlayBtn.addEventListener("click", () => setPlaying(!state.anim.playing));
+
+    const toggleAnimBtn = document.getElementById("toggleAnimBtn");
+    toggleAnimBtn.addEventListener("click", () => {
+      state.settings.animateShimmer = !state.settings.animateShimmer;
+      toggleAnimBtn.textContent = state.settings.animateShimmer ? "Shimmer: On" : "Shimmer: Off";
+    });
+
+    const toggleRepulsionBtn = document.getElementById("toggleRepulsionBtn");
+    toggleRepulsionBtn.addEventListener("click", () => {
+      state.settings.repulsion = !state.settings.repulsion;
+      toggleRepulsionBtn.textContent = state.settings.repulsion ? "Repulsion: On" : "Repulsion: Off";
+      recomputeLayout();
+    });
+
+    const toggleIntegerScaleBtn = document.getElementById("toggleIntegerScaleBtn");
+    toggleIntegerScaleBtn.addEventListener("click", () => {
+      state.settings.integerClamp = !state.settings.integerClamp;
+      toggleIntegerScaleBtn.textContent = state.settings.integerClamp
+        ? "Integer Clamp: ON (Crisp)"
+        : "Integer Clamp: OFF (Mixels)";
+      recomputeLayout();
+    });
+
+    document.getElementById("sMinSlider").addEventListener("input", (e) => {
+      state.settings.sMin = parseFloat(e.target.value);
+      document.getElementById("sMinVal").textContent = state.settings.sMin.toFixed(2);
+      recomputeLayout();
+    });
+    document.getElementById("sMaxSlider").addEventListener("input", (e) => {
+      state.settings.sMax = parseFloat(e.target.value);
+      document.getElementById("sMaxVal").textContent = state.settings.sMax.toFixed(2);
+      recomputeLayout();
+    });
+    document.getElementById("maxClampSlider").addEventListener("input", (e) => {
+      state.settings.maxClamp = parseInt(e.target.value, 10);
+      document.getElementById("maxClampVal").textContent = `${state.settings.maxClamp}×`;
+      recomputeLayout();
+    });
+    pixelModelSelect.addEventListener("change", () => recomputeLayout());
+    window.addEventListener("resize", resizeDisplayCanvas);
+
+    // ============================================================================
+    // 14. MAIN RENDER LOOP
+    // ============================================================================
+    // Deterministic animation: the scene is a pure function of (spec, seed, tick). The clock advances FPS integer ticks per
+    // second while playing; paused keeps the current tick. __scene.renderAt(k) / setTick(k) give reproducible frames.
+    const frameCache = { tick: -1, items: null, time: null, frame: null };
+    function sceneMeta() {
+      const m = state.fromGraph && state.lastCompile ? state.lastCompile.meta : null;
+      return { time: (m && m.time) || "day", weather: (m && m.weather) || "clear" };
+    }
+    function animFrame(tick) {
+      const { time } = sceneMeta();
+      if (frameCache.tick !== tick || frameCache.items !== state.sortedObjects || frameCache.time !== time) {
+        frameCache.frame = computeFrame(state.sortedObjects, tick, { time, W: NATIVE_W });
+        frameCache.tick = tick; frameCache.items = state.sortedObjects; frameCache.time = time;
+      }
+      return frameCache.frame;
+    }
+    function drawScene(tick) {
+      const { weather } = sceneMeta();
+      drawSceneBuffer(frameImageData.data, { resolvedBands: state.resolvedBands, sortedObjects: state.sortedObjects, frame: animFrame(tick), weather, seed: state.seed }, tick, state.settings);
+      offCtx.putImageData(frameImageData, 0, 0);
+    }
+    function renderLoop(timestamp) {
+      resizeDisplayCanvas();
+      const an = state.anim;
+      if (an.playing) {
+        if (an.last !== null) { an.acc += Math.min(0.25, ((timestamp || 0) - an.last) / 1000) * FPS; while (an.acc >= 1) { an.tick++; an.acc -= 1; } }
+        an.last = timestamp || 0;
+      }
+      drawScene(an.tick);
+
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(offscreen, 0, 0, canvas.width, canvas.height);
+      drawVectorGuides();
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    syncEditorFromSpec();
+    recomputeLayout();
+    requestAnimationFrame(renderLoop);
+    loadPreset("livingRoom");
+    // test / debugging handle
+    window.__scene = {
+      state, graphEditor, compileFromGraph, loadPreset, parseSceneGraph, compileScene, planner, setPlaying,
+      setTick: (k) => { state.anim.tick = k | 0; },
+      renderAt: (k) => { setPlaying(false); state.anim.tick = k | 0; drawScene(state.anim.tick); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(offscreen, 0, 0, canvas.width, canvas.height); },
+      frameAt: (k) => animFrame(k | 0),
+      TICKS, FPS
+    };
+  </script>
+</body>
+</html>

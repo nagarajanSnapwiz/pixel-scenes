@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>tiny op check</title><pre id="o">running</pre>
+<script type="module">
+const q = new URLSearchParams(location.search); const base = q.get("ort");
+const ort = await import(base + "ort.wasm.min.mjs"); ort.env.wasm.wasmPaths = base; ort.env.wasm.numThreads = +(q.get("threads") || 1); ort.env.wasm.proxy = false; ort.env.logLevel = "fatal";
+const res = {};
+const tests = { mm8_acc0: "mm8_ref", mm8_acc4: "mm8_ref", mm8z_acc0: "mm8z_ref", dqmm2: "dqmm2_ref", mmnb8: null, mmnb4: null, gbq: null };
+for (const [nm, refn] of Object.entries(tests)) {
+  try {
+    const buf = new Uint8Array(await (await fetch("tiny/" + nm + ".onnx")).arrayBuffer());
+    const s = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"] });
+    if (!refn) { res[nm] = "loads"; continue; }
+    const r = await (await fetch("tiny/" + refn + ".json")).json();
+    const o = await s.run({ a: new ort.Tensor("float32", Float32Array.from(r.a), [1, 3, 128]) });
+    const d = o.o.data; let e = 0, m = 0; for (let i = 0; i < d.length; i++) { e = Math.max(e, Math.abs(d[i] - r.ref[i])); m = Math.max(m, Math.abs(r.ref[i])); }
+    res[nm] = "ok maxerr " + e.toExponential(2) + " (max |ref| " + m.toFixed(2) + ")";
+  } catch (e) { res[nm] = "FAIL " + String(e && e.message || e).slice(0, 100); }
+}
+window.__result = res; document.getElementById("o").textContent = JSON.stringify(res, null, 1);
+</script>

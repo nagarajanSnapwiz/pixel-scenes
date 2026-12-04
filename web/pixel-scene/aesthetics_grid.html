@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colour Grading Grid</title>
+<style>
+  :root { --bg: #f4f2ec; --fg: #1d2330; --mut: #5b6474; --card: #fff; --line: #ddd8cc; --good: #1f7a4a; --bad: #b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #15181f; --fg: #e8e6e1; --mut: #9aa3b2; --card: #1e222b; --line: #333a46; --good: #5fd08f; --bad: #ff8a80; } }
+  body { margin: 0; padding: 20px 16px 40px; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 14px; color: var(--mut); max-width: 980px; }
+  #status { font: 12px ui-monospace, monospace; color: var(--mut); margin-bottom: 12px; }
+  table.sum { border-collapse: collapse; margin: 0 0 18px; font-size: 13px; }
+  table.sum td, table.sum th { border: 1px solid var(--line); padding: 4px 10px; text-align: right; }
+  table.sum th:first-child, table.sum td:first-child { text-align: left; }
+  .row { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+  .row h2 { font-size: 13px; margin: 0 0 6px; font-weight: 600; }
+  .row h2 span { color: var(--mut); font-weight: 400; }
+  .cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .cols figure { margin: 0; }
+  .cols figcaption { font: 11px ui-monospace, monospace; color: var(--mut); margin-top: 3px; }
+  .cols figcaption b { color: var(--fg); }
+  canvas { width: 100%; aspect-ratio: 3 / 2; image-rendering: pixelated; border-radius: 4px; display: block; background: #20242e; }
+  .bad { color: var(--bad) !important; } .good { color: var(--good) !important; }
+  details { margin-top: 6px; } pre { margin: 4px 0 0; font-size: 11px; white-space: pre-wrap; color: var(--mut); }
+  @media (max-width: 760px) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<h1>Colour grading: before / after</h1>
+<p class="lead">30 test-set scene graphs (no planner), same sprites on both sides. <b>First paint</b> is what the page shows before the layer's own sprite exists (the colour prior); <b>final</b> is after it arrives. <b>jump</b> = largest colour change of any layer between the two (OKLab ΔE, &gt;0.08 is clearly visible). With grading on, the page waits for the layer sprites before showing a scene (≤2.5 s), so the "after" jump only happens when a layer sprite is late. <b>fg</b> = smallest lightness gap between a sprite and the band it stands on (&lt;0.08 is hard to see). <b>sep</b> = smallest lightness step between adjacent layers.</p>
+<div id="status">loading sprite model…</div>
+<div id="summary"></div>
+<div id="grid"></div>
+<script type="module">
+import { compileScene, makeSpriteLayerColors, loadVocabPriors } from "./scene_compiler.js";
+import { computeFrame, seatFarObjects } from "./scene_anim.js";
+import { NATIVE_W, NATIVE_H, hashString, analyzeSpriteAffordances, resolveBandGeometry, solveSceneLayout, drawSceneBuffer, setSpriteResolver } from "./scene_render.js";
+import { separateFigureGround, sceneColorStats } from "./scene_aesthetics.js";
+
+const VARIANT = "l-p1";
+const HF_PIXEL_BASE = "https://huggingface.co/AnticPan/mini-pixel-art/resolve/bd954d7888f863e37a6af8846bb523bf6aec214f";
+const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.all.min.mjs";
+const ORT_WASM_DIR = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+const LAYOUT = { sMin: 0.65, sMax: 1.25, maxClamp: 3, integerClamp: true, hierarchyScaleCoupling: true, smartAlphaContact: true, repulsion: true, animateShimmer: false };
+const $ = (id) => document.getElementById(id);
+const norm = (s) => String(s || "").trim().toLowerCase();
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const sprites = new Map();
+setSpriteResolver((obj, variant, key) => sprites.get(key) || null);
+let layerSpritesOn = true;   // false = first paint (layer sprite not generated yet)
+const layerEngine = { session: true, async generateSprite(_v, words) { const s = layerSpritesOn && sprites.get(norm(words)); if (!s) throw new Error("pending"); return s; } };
+
+// ---------------------------------------------------------------- sprite generation (same worker as simple.html)
+const diffuser = new Worker("./simple_diffuser_worker.js", { type: "module" });
+const waiting = new Map();
+let vocab = null;
+const ready = new Promise((resolve, reject) => {
+  diffuser.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "vocab") vocab = new Set(m.words);
+    else if (m.type === "ready") resolve();
+    else if (m.type === "progress") $("status").textContent = `loading sprite model… ${(m.loaded / 1e6).toFixed(1)} / ${(m.total / 1e6).toFixed(1)} MB`;
+    else if (m.type === "sprite") { sprites.set(m.key, analyzeSpriteAffordances(new Uint8ClampedArray(m.rgba))); const w = waiting.get(m.key); if (w) { waiting.delete(m.key); w(); } }
+    else if (m.type === "error") reject(new Error(m.message));
+  };
+});
+const hc = navigator.hardwareConcurrency || 4;
+diffuser.postMessage({ type: "init", base: HF_PIXEL_BASE, variant: VARIANT, threads: self.crossOriginIsolated ? Math.min(8, hc) : 1, ortUrl: ORT_URL, wasmDir: ORT_WASM_DIR });
+function diffuseAll(keys) {
+  const todo = [...keys].filter((k) => k && !sprites.has(k));
+  const done = todo.map((k) => new Promise((r) => waiting.set(k, r)));
+  for (let i = 0; i < todo.length; i += 6) diffuser.postMessage({ type: "diffuse", items: todo.slice(i, i + 6).map((k) => ({ key: k, caption: k, seed: hashString(k) })) });
+  return Promise.all(done);
+}
+
+// ---------------------------------------------------------------- one render
+async function render(graph, { aesthetics, firstPaint, priors }) {
+  layerSpritesOn = !firstPaint;
+  const getLayerColors = makeSpriteLayerColors(layerEngine, { variant: VARIANT });
+  const res = await compileScene(graph, { seed: 1, repair: true, vocab, spec: "v4", priors, getLayerColors, aesthetics });
+  const bands = resolveBandGeometry(res.spec.bands);
+  const items = seatFarObjects(solveSceneLayout(res.spec, bands, LAYOUT, VARIANT), NATIVE_W);
+  if (aesthetics) separateFigureGround(bands, items, () => true);
+  const time = res.meta.time || "day", weather = res.meta.weather || "clear";
+  const buf = new Uint8ClampedArray(NATIVE_W * NATIVE_H * 4);
+  drawSceneBuffer(buf, { resolvedBands: bands, sortedObjects: items, frame: computeFrame(items, 0, { time, W: NATIVE_W }), weather, seed: 1 }, 0, LAYOUT);
+  return { bands, items, buf, res };
+}
+function canvasOf(buf) {
+  const c = document.createElement("canvas"); c.width = NATIVE_W; c.height = NATIVE_H;
+  c.getContext("2d").putImageData(new ImageData(buf, NATIVE_W, NATIVE_H), 0, 0);
+  return c;
+}
+const f2 = (v) => (v == null ? "–" : v.toFixed(2));
+
+async function main() {
+  const scenes = await (await fetch("./aesthetics_grid_scenes.json")).json();
+  const priors = await loadVocabPriors(new URL("./vocab_priors.json", location.href).href).catch(() => null);
+  await ready;
+  // every sprite any scene needs: object captions + layer words (asked by the compiler)
+  const keys = new Set();
+  for (const s of scenes) {
+    const asked = [];
+    const hook = async (words) => { asked.push(norm(words)); throw new Error("collect"); };
+    const r = await compileScene(s.graph, { seed: 1, repair: true, vocab, spec: "v4", priors, getLayerColors: hook });
+    for (const w of asked) keys.add(w);
+    for (const o of r.spec.objects) keys.add(norm(o.prompt));
+  }
+  $("status").textContent = `generating ${keys.size} sprites…`;
+  const t0 = performance.now();
+  await diffuseAll(keys);
+  $("status").textContent = `${keys.size} sprites in ${((performance.now() - t0) / 1000).toFixed(1)}s; rendering ${scenes.length} scenes…`;
+
+  const agg = { before: [], after: [] };
+  for (const [i, s] of scenes.entries()) {
+    const out = {};
+    for (const mode of ["before", "after"]) {
+      const aesthetics = mode === "after";
+      const first = await render(s.graph, { aesthetics, firstPaint: true, priors });
+      const fin = await render(s.graph, { aesthetics, firstPaint: false, priors });
+      const st = sceneColorStats(fin.bands, fin.items, first.bands);
+      out[mode] = { first, fin, st };
+      agg[mode].push(st);
+    }
+    const row = document.createElement("div"); row.className = "row"; row.dataset.idx = i;
+    row.innerHTML = `<h2>${i + 1}. ${esc(s.prompt)} <span>(${esc(out.after.fin.res.meta.time || "day")}, ${esc(out.after.fin.res.meta.weather || "clear")})</span></h2><div class="cols"></div><details><summary>scene graph</summary><pre>${esc(s.graph)}</pre></details>`;
+    const cols = row.querySelector(".cols");
+    const cell = (buf, label, st, showStats) => {
+      const fig = document.createElement("figure"); fig.appendChild(canvasOf(buf));
+      const cap = document.createElement("figcaption");
+      cap.innerHTML = `<b>${label}</b>` + (showStats ? ` · jump <span class="${st.jump > 0.08 ? "bad" : ""}">${f2(st.jump)}</span> · fg <span class="${st.minFG != null && st.minFG < 0.08 ? "bad" : ""}">${f2(st.minFG)}</span> · sep ${f2(st.minSep)}` : "");
+      fig.appendChild(cap); cols.appendChild(fig);
+    };
+    cell(out.before.first.buf, "before · first paint", null, false);
+    cell(out.before.fin.buf, "before · final", out.before.st, true);
+    cell(out.after.first.buf, "after · only if layer sprite is late", null, false);
+    cell(out.after.fin.buf, "after · final", out.after.st, true);
+    $("grid").appendChild(row);
+  }
+  // summary
+  const stat = (arr, f) => arr.map(f).filter((v) => v != null);
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const line = (label, fn, fmt = f2) => `<tr><td>${label}</td><td>${fmt(fn(agg.before))}</td><td>${fmt(fn(agg.after))}</td></tr>`;
+  const cnt = (v) => String(v);
+  window.__grid = { agg, scenes: scenes.length, sprites: keys.size };
+  $("summary").innerHTML = `<table class="sum"><tr><th>${scenes.length} scenes</th><th>before</th><th>after</th></tr>` +
+    line("mean colour jump after layer sprite (ΔE)", (a) => mean(stat(a, (s) => s.jump))) +
+    line("scenes with a visible jump (ΔE &gt; 0.08)", (a) => a.filter((s) => s.jump > 0.08).length, cnt) +
+    line("mean sprite / ground gap (fg)", (a) => mean(stat(a, (s) => s.minFG))) +
+    line("scenes with a low-contrast sprite (fg &lt; 0.08)", (a) => a.filter((s) => s.minFG != null && s.minFG < 0.08).length, cnt) +
+    line("mean adjacent layer step (sep)", (a) => mean(stat(a, (s) => s.minSep))) +
+    line("scenes with merged layers (sep &lt; 0.05)", (a) => a.filter((s) => s.minSep != null && s.minSep < 0.05).length, cnt) +
+    `</table>`;
+  $("status").textContent += " done";
+  document.body.dataset.done = "1";
+}
+main().catch((e) => { $("status").textContent = "error: " + e.message; document.body.dataset.done = "error"; console.error(e); });
+</script>
+</body>
+</html>

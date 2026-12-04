@@ -1,0 +1,14 @@
+{
+  "name": "pixel-scenes",
+  "private": true,
+  "type": "module",
+  "description": "Prompt -> scene graph (fine-tuned SmolLM2-135M) -> deterministic 2.5D pixel-art scene, all in the browser (WASM).",
+  "scripts": {
+    "serve": "python3 tools/serve.py",
+    "test": "node web/pixel-scene/test_compiler.mjs && node web/pixel-scene/test_v4.mjs && node web/pixel-scene/test_anim_fixes.mjs && node web/pixel-scene/test_aesthetics.mjs",
+    "test:browser": "node web/pixel-scene/verify_simple_browser.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "25.17.0"
+  }
+}

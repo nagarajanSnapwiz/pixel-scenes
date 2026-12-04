@@ -1,0 +1,31 @@
+{
+ "name": "smollm2-scene-v4-fast (SPEC v4 planner, epoch 3, same int8 weights as smollm2-scene-v4, 10 chunk graphs + token-subset head, ~143 MB)",
+ "spec": "v4",
+ "format": "chat",
+ "system": "Convert the scene description into a scene graph.",
+ "chat": "messages = [{role: 'system', content: system}, {role: 'user', content: <free-text description>}]; apply the tokenizer chat template with add_generation_prompt=true (ChatML: <|im_start|>role\\ncontent<|im_end|>); greedy decoding; stop at <|im_end|> (eos id 2). No few-shot examples.",
+ "max_new_tokens": 300,
+ "do_sample": false,
+ "dtype": {
+  "webgpu": [],
+  "wasm": [
+   "int8-fast"
+  ]
+ },
+ "files": {
+  "chunks": "onnx/chunks.json",
+  "vocab_subset": "vocab_subset.json"
+ },
+ "note": "Same weights as smollm2-scene-v4 (int8wo). Use with simple_planner_worker_fast.js (simple_gen_fast.js). See INTEGRATION.md.",
+ "fast": {
+  "ort": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/",
+  "ort_version": "1.23.2",
+  "chunks_dir": "onnx/",
+  "vocab_subset": "vocab_subset.json",
+  "session": {
+   "disable_quant_qdq": "1"
+  },
+  "prefix_cache": true,
+  "note": "graphs: int8 per-channel weights + DequantizeLinear (identical to model_int8wo); session.disable_quant_qdq=1 makes ORT fold DequantizeLinear into fp32 weights at load (20x faster decode, ~+0.2 GB wasm heap). Logits = last position only, over vocab_subset.json (index -> token id)."
+ }
+}

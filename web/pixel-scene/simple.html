@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="coi-serviceworker.js"></script>  <!-- static hosts (GitHub Pages): adds COOP/COEP via a service worker so WASM threads work; no-op when the server sends them -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Scenes</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f6f4ef; --panel: #ffffff; --ink: #1d2230; --muted: #6a7184; --line: #dcd8ce; --accent: #2f5fd0; --accent-ink: #ffffff;
+    --bar: #e4e0d6; --ok: #2c8a4b; --err: #c0392b; --warn: #a86a00; --ov: rgba(246, 244, 239, 0.97); --sec: #ece8de;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12151c; --panel: #1b2029; --ink: #e8eaf0; --muted: #98a0b3; --line: #2c3342; --accent: #6b93ff; --accent-ink: #0c1020;
+      --bar: #2a3140; --ok: #5fd08a; --err: #ff7b6b; --warn: #e0a84a; --ov: rgba(18, 21, 28, 0.97); --sec: #262d3b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 13px; }
+  form { display: flex; gap: 8px; margin-bottom: 14px; align-items: stretch; }
+  input[type=text] { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  input[type=text]:disabled { opacity: .55; }
+  button { padding: 10px 18px; font: inherit; font-weight: 600; color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.sec { color: var(--ink); background: var(--sec); }
+  button.small { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+  .seg { display: flex; align-items: center; gap: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; flex: none; }
+  .seg .lbl { padding: 0 8px 0 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .seg button { border-radius: 0; padding: 0 12px; min-width: 34px; color: var(--ink); background: transparent; border-left: 1px solid var(--line); }
+  .seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+  #progress { margin: 0 0 14px; }
+  #progress[hidden] { display: none; }
+  #ptext { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; margin-bottom: 4px; }
+  #progress .bar { height: 10px; }
+  #progress.done .bar { display: none; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .grid:empty { display: none; }
+  .grid.n1, .grid.has-exp { grid-template-columns: 1fr; max-width: 860px; margin: 0 auto; }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } form { flex-wrap: wrap; } form input[type=text] { flex-basis: 100%; } form .seg .lbl { padding: 0 6px 0 10px; } form .seg button { padding: 0 14px; min-height: 44px; } form #go { flex: 1; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-width: 0; }
+  .grid.has-exp .card:not(.expanded) { display: none; }
+  .card .hd { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+  .card h2 { margin: 0; flex: 1; min-width: 0; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .card .acts { display: none; gap: 6px; }
+  .card.has-canvas .acts { display: flex; }
+  .card.editing .bEdit { display: none; }
+  canvas.scene { display: none; width: 100%; aspect-ratio: 3 / 2; margin: 0 auto; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; background: #20242e; border-radius: 6px; }
+  .grid.has-exp canvas.scene { max-width: calc(68vh * 1.5); margin: 0 auto; }
+  .card.has-canvas canvas.scene { display: block; }
+  .card.editing canvas.scene { touch-action: none; outline: 2px dashed var(--accent); outline-offset: 2px; }
+  .live { display: block; margin: 0; max-height: 6.5em; overflow: auto; }
+  .card.has-canvas .live { display: none; }
+  .live:empty { display: none; }
+  .status { margin-top: 8px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+  .status b { color: var(--ink); font-weight: 600; }
+  .card .bar { height: 5px; border-radius: 3px; margin-top: 6px; }
+  .card .bar.off { display: none; }
+  details { margin-top: 6px; display: none; }
+  .card.has-canvas details { display: block; }
+  summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+  pre { margin: 6px 0 0; padding: 8px; background: var(--bg); border-radius: 6px; font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .edit { display: none; margin-top: 10px; }
+  .card.editing .edit { display: block; }
+  .edit textarea { width: 100%; min-height: 12em; padding: 8px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+  .edit .btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  .edit .hint, .edit .msgs { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .edit .btns .hint { margin: 0 0 0 auto; }
+  .edit .msgs div.warn { color: var(--warn); }
+  .edit .msgs div.err { color: var(--err); }
+  @media (pointer: coarse) { .edit textarea { font-size: 16px; } }
+  #summary { margin: 0 0 14px; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+  #summary:empty { display: none; }
+  #stats { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); }
+  #stats > summary { cursor: pointer; margin-bottom: 4px; }
+  #stats:has(#summary:empty) { display: none; }
+  #summary b { color: var(--ink); }
+  /* full-screen loading overlay */
+  #overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: var(--ov); padding: 16px; }
+  #overlay.hidden { display: none; }
+  .ovbox { width: min(560px, 100%); }
+  .ovbox h2 { margin: 0 0 4px; font-size: 18px; }
+  .ovbox p { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+  .bar { height: 14px; background: var(--bar); border-radius: 7px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s linear; }
+  .bar.small { height: 6px; border-radius: 3px; margin-top: 4px; }
+  .total { display: flex; justify-content: space-between; margin: 6px 0 18px; font: 13px ui-monospace, Menlo, monospace; }
+  .model { margin-bottom: 12px; font-size: 13px; }
+  .model .row { display: flex; justify-content: space-between; gap: 8px; }
+  .model .mb { font-family: ui-monospace, Menlo, monospace; color: var(--muted); white-space: nowrap; }
+  .model.ready .st { color: var(--ok); }
+  .model.error .st, .model.error .mb { color: var(--err); }
+  #ovErr { color: var(--err); font-size: 13px; white-space: pre-wrap; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pixel Scenes</h1>
+  <p class="sub">One prompt, one to four scene plans (the first greedy, the rest sampled). Every sprite is diffused once and shared by all of them. Expand a plan to view it large, or edit its scene graph and drag objects around.</p>
+  <form id="form" autocomplete="off">
+    <input id="prompt" type="text" placeholder="Describe a scene, e.g. camels walking past sand dunes at dusk with a campfire" disabled>
+    <div class="seg" id="seg" role="group" aria-label="Number of samples"><span class="lbl">Samples</span></div>
+    <button id="go" type="submit" disabled>Generate</button>
+  </form>
+  <div id="progress" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="ptext"></div><div class="bar"><i id="pbar"></i></div></div>
+  <details id="stats"><summary>Stats</summary><div id="summary"></div></details>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div id="overlay">
+  <div class="ovbox">
+    <h2>Loading models</h2>
+    <p>The planner and the pixel-art diffuser download and start in parallel (separate workers).</p>
+    <div class="bar"><i id="ovBar"></i></div>
+    <div class="total"><span id="ovPct">0%</span><span id="ovMb">0.0 / 0.0 MB</span></div>
+    <div class="model" id="mPlan"><div class="row"><span>Planner: SmolLM2 scene-graph v4 (int8, WASM)</span><span class="mb"></span></div><div class="st" style="font-size:12px;color:var(--muted)">connecting</div><div class="bar small"><i></i></div></div>
+    <div class="model" id="mDiff"><div class="row"><span>Diffuser: mini-pixel-art l-p1 (8.75M, highest quality)</span><span class="mb"></span></div><div class="st" style="font-size:12px;color:var(--muted)">connecting</div><div class="bar small"><i></i></div></div>
+    <div id="ovErr"></div>
+  </div>
+</div>
+
+<script type="module">
+import { parseSceneGraph, compileScene, makeSpriteLayerColors, repairSceneGraph, loadVocabPriors } from "./scene_compiler.js";
+import { computeFrame, seatFarObjects, FPS } from "./scene_anim.js";
+import { requestPersistentStorage } from "./model_cache.js";
+import { separateFigureGround } from "./scene_aesthetics.js";
+import { NATIVE_W, NATIVE_H, hashString, analyzeSpriteAffordances, resolveBandGeometry, solveSceneLayout, drawSceneBuffer, setSpriteResolver, attachSceneDrag } from "./scene_render.js";
+
+// ------------------------------------------------------------------------------------------------ configuration
+const VARIANT = "l-p1";
+const HF_PIXEL_BASE = "https://huggingface.co/AnticPan/mini-pixel-art/resolve/bd954d7888f863e37a6af8846bb523bf6aec214f";   // pinned commit: immutable files, cached with no revalidation
+const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.all.min.mjs";
+const ORT_WASM_DIR = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+const PLANNER_BASE = new URL("../models/", location.href).href;
+const PLANNER_ID = (new URLSearchParams(location.search).get("planner") || "smollm2-scene-v4-fast").replace(/[^a-z0-9_-]/gi, "");
+const EST_PLANNER_BYTES = PLANNER_ID.endsWith("-fast") ? 146.3e6 : 140.5e6, EST_DIFFUSER_BYTES = 35.7e6;   // used for the bar until the servers report real sizes
+const ROWS = [   // row 0 greedy, the others sampled; N samples use the first N rows
+  { greedy: true },
+  { temperature: 0.8, topP: 0.95, seed: 1111 },
+  { temperature: 0.8, topP: 0.95, seed: 3333 },
+  { temperature: 0.8, topP: 0.95, seed: 31337 }
+];
+const AESTHETICS = new URLSearchParams(location.search).get("grade") !== "0";   // colour grading (scene_aesthetics.js); ?grade=0 = old colours
+const LAYOUT = { sMin: 0.65, sMax: 1.25, maxClamp: 3, integerClamp: true, hierarchyScaleCoupling: true, smartAlphaContact: true, repulsion: true, animateShimmer: true };
+const hc = navigator.hardwareConcurrency || 4;
+const QS = new URLSearchParams(location.search);
+const THREADS = self.crossOriginIsolated
+  ? { planner: Math.max(1, Number(QS.get("pt")) || Math.min(4, Math.floor(hc / 2))), diffuser: Math.max(1, Number(QS.get("dt")) || Math.min(8, hc - Math.min(4, Math.floor(hc / 2)))) }
+  : { planner: 1, diffuser: 1 };   // ?pt= / ?dt= override the split (default: planner = half the cores capped at 4 - single-token decode is memory-bound and gains nothing from more threads; diffuser = the rest, capped at 8)
+const $ = (id) => document.getElementById(id);
+const norm = (s) => String(s || "").trim().toLowerCase();
+const now = () => performance.now();
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// number of samples: remembered choice, else 4 on desktop / 1 on phones (coarse pointer or narrow viewport)
+const LS_KEY = "pixelScenes.samples";
+const isPhone = () => { try { return matchMedia("(pointer: coarse)").matches || innerWidth <= 640; } catch (_) { return innerWidth <= 640; } };
+function loadSamples() {
+  try { const v = Number(localStorage.getItem(LS_KEY)); if (v >= 1 && v <= 4) return v; } catch (_) { /* storage blocked */ }
+  return isPhone() ? 1 : 4;
+}
+let sampleCount = loadSamples();
+
+// ------------------------------------------------------------------------------------------------ sprites (global, keyed by caption)
+const sprites = new Map();      // caption -> analysed sprite (shared by all scenes and all runs)
+const inflight = new Map();     // caption -> t requested
+setSpriteResolver((obj, variant, key) => sprites.get(key) || null);
+// engine facade for makeSpriteLayerColors: a layer sprite is just another caption of the shared set
+const layerEngine = {
+  session: true,
+  async generateSprite(_variant, words) {
+    const s = sprites.get(norm(words));
+    if (!s) throw new Error("layer sprite pending");
+    return s;
+  }
+};
+let vocabSet = null, priors = null;
+const run = { id: 0, t0: 0, phase: "idle", rowsDone: 0, requested: 0, newlyDiffused: 0, reused: 0, prefetchOnly: 0, plannerMsg: null, scenes: [], gen: null, barMax: 0 };
+let diffuser = null, planner = null;
+const ready = { planner: false, diffuser: false };
+let priorTokens = 70;           // running mean of tokens per finished plan (estimates the total for the progress bar)
+
+// ------------------------------------------------------------------------------------------------ scene cards
+const grid = $("grid");
+let scenes = [];
+let expanded = null;            // the scene currently shown large (grid takeover)
+
+// Integer pixel scaling: each canvas is shown at a whole multiple of the 192x128 native size in DEVICE pixels, so every scene pixel
+// is the same k x k block of screen pixels (non-integer CSS scaling makes some pixels 1 device pixel wider than others, which reads
+// as blur / shimmer). The canvas takes the largest multiple that fits the space CSS gives it, centred.
+const fitObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver((entries) => { for (const e of entries) fitCanvas(e.target.querySelector("canvas.scene")); }) : null;
+function fitCanvas(c) {
+  if (!c) return;
+  c.style.width = "";
+  const avail = c.getBoundingClientRect().width;
+  if (!avail) return;
+  const dpr = window.devicePixelRatio || 1;
+  const k = Math.max(1, Math.floor((avail * dpr + 0.01) / NATIVE_W));
+  c.style.width = `${(k * NATIVE_W) / dpr}px`;
+}
+window.addEventListener("resize", () => { for (const sc of scenes) fitCanvas(sc.canvas); });
+
+function createScene(i) {
+  const card = document.createElement("div");
+  card.className = "card";
+  const title = i === 0 ? "Plan 1 - greedy" : `Plan ${i + 1} - sampled (seed ${ROWS[i].seed})`;
+  card.innerHTML = `<div class="hd"><h2></h2><div class="acts"><button type="button" class="sec small bEdit">Edit</button><button type="button" class="sec small bExp">Expand</button></div></div>` +
+    `<canvas class="scene" width="${NATIVE_W}" height="${NATIVE_H}"></canvas>` +
+    `<div class="status"></div><div class="bar"><i></i></div><pre class="live"></pre>` +
+    `<div class="edit"><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Scene graph"></textarea>` +
+    `<div class="btns"><button type="button" class="small bApply">Apply</button><button type="button" class="sec small bReset">Reset</button><button type="button" class="sec small bDone">Done</button><span class="hint">Ctrl/Cmd+Enter applies. Drag objects on the picture to move them.</span></div>` +
+    `<div class="msgs"></div></div>` +
+    `<details><summary>scene graph</summary><pre class="graph">-</pre></details>`;
+  card.querySelector("h2").textContent = title;
+  grid.appendChild(card);
+  const q = (sel) => card.querySelector(sel);
+  const canvas = q("canvas");
+  const sc = {
+    i, title, card, canvas, ctx: canvas.getContext("2d"), imageData: new ImageData(NATIVE_W, NATIVE_H),
+    h2: q("h2"), statusEl: q(".status"), barEl: q(".bar"), liveEl: q(".live"), preEl: q(".graph"), detailsEl: q("details"), taEl: q("textarea"), msgEl: q(".msgs"),
+    bExp: q(".bExp"), bEdit: q(".bEdit"),
+    raw: "", genRaw: "", repaired: "", planMs: null, planDone: false, tokens: 0, need: new Set(), refs: 0, spritesMs: null, resolvedBands: [], sortedObjects: [], meta: { time: "day", weather: "clear" },
+    spec: null, compileSeq: 0, dirty: true, lastTick: -1, frame: null, frameFor: null, notes: [], shown: false,
+    editing: false, taDirty: false, overrides: new Map(), hoverId: null, dead: false
+  };
+  if (fitObserver) fitObserver.observe(card);
+  sc.drag = attachSceneDrag(canvas, {
+    enabled: () => sc.editing,
+    getObjects: () => sc.sortedObjects,
+    getRaw: (id) => (sc.spec && sc.spec.objects.find((o) => String(o.id) === id)) || null,
+    onStart: (it) => { sc.hoverId = it.id; sc.dirty = true; },
+    onMove: (it, raw, fields) => {    // remember the move by object id so it survives re-compiles of the same scene graph
+      const ov = sc.overrides.get(raw.id) || { prompt: raw.prompt, f: {} };
+      for (const k of fields) ov.f[k] = raw[k];
+      sc.overrides.set(raw.id, ov);
+      layoutScene(sc); updateTitle(sc);
+    },
+    onHover: (it) => { sc.hoverId = it ? it.id : null; sc.dirty = true; },
+    onEnd: () => { sc.hoverId = null; sc.dirty = true; }
+  });
+  sc.bExp.onclick = () => (expanded === sc ? closeCard() : openCard(sc, false));
+  sc.bEdit.onclick = () => openCard(sc, true);
+  q(".bApply").onclick = () => applyEdit(sc);
+  q(".bReset").onclick = () => resetEdit(sc);
+  q(".bDone").onclick = () => closeCard();
+  sc.taEl.addEventListener("input", () => { sc.taDirty = true; });
+  sc.taEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); applyEdit(sc); } });
+  updateTitle(sc);
+  return sc;
+}
+
+function updateTitle(sc) {
+  const edited = sc.overrides.size > 0 || (sc.genRaw && sc.raw !== sc.genRaw);
+  sc.h2.textContent = sc.title + (edited ? " - edited" : "");
+}
+
+function setStatus(sc) {
+  const have = [...sc.need].filter((k) => sprites.has(k)).length;
+  const f = (ms) => (ms == null ? "-" : (ms / 1000).toFixed(2) + "s");
+  const g = run.gen;
+  let head, frac = null;
+  if (!sc.planDone) {
+    const E = estTokens();
+    head = sc.tokens ? `Planning… ${sc.tokens}/~${E} tokens` : "Planning… reading the prompt";
+    frac = Math.min(0.97, sc.tokens / E);
+  } else if (have < sc.need.size) { head = `Diffusing sprites ${have}/${sc.need.size}`; frac = have / sc.need.size; }
+  else head = "complete";
+  const total = sc.planDone && have === sc.need.size ? f(Math.max(sc.planMs || 0, sc.spritesMs || 0)) : "-";
+  sc.statusEl.innerHTML = frac == null ? `<b>${head}</b><br>plan ${f(sc.planMs)} - sprites ${f(sc.spritesMs)} - total ${total} - ${have}/${sc.need.size} sprites`
+    : `<b>${head}</b>`;
+  sc.barEl.classList.toggle("off", frac == null);
+  if (frac != null) sc.barEl.firstElementChild.style.width = Math.round(frac * 100) + "%";
+  if (sc.editing) renderEditMsgs(sc);
+}
+
+function showSummary(final) {
+  const refs = scenes.reduce((a, s) => a + s.refs, 0);
+  const uniq = new Set(scenes.flatMap((s) => [...s.need])).size;
+  const m = run.plannerMsg;
+  const t = (ms) => (ms / 1000).toFixed(2) + "s";
+  const planTxt = (m ? `planner: ONE batched generate (${scenes.length} row${scenes.length > 1 ? "s" : ""}) ${t(m.ms)} (${m.steps} steps, prefill ${m.msPrefill} ms, decode ${m.msDecode} ms)` : "planner: running") +
+    (run.firstEnqueueMs != null ? `; first caption queued at ${t(run.firstEnqueueMs)}` : "") + (run.firstSpriteMs != null ? `, first sprite back at ${t(run.firstSpriteMs)}` : "");
+  $("summary").innerHTML = `<b>${uniq}</b> unique sprites for <b>${refs}</b> sprite references (${refs ? Math.round((1 - uniq / refs) * 100) : 0}% shared); ` +
+    `diffused this run: <b>${run.newlyDiffused}</b> (reused from cache: ${run.reused}; prefetched but unused: ${run.prefetchOnly})<br>${planTxt}` +
+    (final ? `<br>all done in <b>${t(final)}</b>` : "") + `<br>${cacheTxt()}`;
+}
+// model files: how many came from the browser cache on this page load, and whether the browser promised not to evict them
+let storageInfo = null;
+requestPersistentStorage().then((x) => { storageInfo = x; }).catch(() => {});
+function cacheTxt() {
+  const cs = [load.plan.info && load.plan.info.cache, load.diff.info && load.diff.info.cache].filter(Boolean);
+  if (!cs.length) return "";
+  const hits = cs.reduce((a, c) => a + c.hits, 0), n = cs.reduce((a, c) => a + c.hits + c.misses, 0), mb = cs.reduce((a, c) => a + c.netBytes, 0) / 1e6;
+  const errs = cs.flatMap((c) => c.errors || []);
+  return `model files: <b>${hits}/${n}</b> from browser cache, ${mb.toFixed(1)} MB downloaded` +
+    (storageInfo ? `; storage ${storageInfo.persisted ? "persistent" : "best-effort (browser may evict)"}, ${storageInfo.usageMB} / ${storageInfo.quotaMB} MB` : "") +
+    (errs.length ? `; <span style="color:var(--err)">cache: ${esc(errs.join("; "))}</span>` : "");
+}
+
+// ------------------------------------------------------------------------------------------------ overall progress (planning + diffusion in one bar)
+function estTokens() {
+  const g = run.gen;
+  if (!g) return Math.round(priorTokens);
+  const fin = g.tokens.filter((_, i) => g.done[i]);
+  let E = fin.length ? fin.reduce((a, b) => a + b, 0) / fin.length : priorTokens;
+  E = Math.max(E, Math.max(...g.tokens) + 5);
+  return Math.min(Math.max(g.max, 1), Math.ceil(E / 5) * 5);
+}
+function paintProgress() {
+  const el = $("progress");
+  if (run.phase === "idle") { el.hidden = true; return; }
+  el.hidden = false;
+  const req = run.requested, dn = Math.min(run.newlyDiffused, req || run.newlyDiffused);
+  let text, pct;
+  if (run.phase === "done") {
+    text = `Done in ${(run.totalMs / 1000).toFixed(1)}s · ${run.newlyDiffused} sprite${run.newlyDiffused === 1 ? "" : "s"} diffused`;
+    pct = 100;
+  } else {
+    const g = run.gen, E = estTokens();
+    const planFrac = run.phase === "planning" ? (g ? g.tokens.reduce((a, t, i) => a + (g.done[i] ? 1 : Math.min(0.97, t / E)), 0) / g.tokens.length : 0) : 1;
+    const diffFrac = req ? dn / req : run.phase === "planned" ? 1 : 0;
+    if (run.phase === "planning") {
+      const tok = g ? Math.max(...g.tokens) : 0;
+      text = (tok ? `Planning… ${tok}/~${E} tokens` : "Planning… reading the prompt") + (req ? ` · sprites ${dn}/${req}` : "");
+    } else text = `Diffusing sprites ${dn}/${req}`;
+    pct = Math.min(99, Math.round((0.6 * planFrac + 0.4 * diffFrac) * 100));
+    pct = run.barMax = Math.max(run.barMax, pct);
+  }
+  el.classList.toggle("done", run.phase === "done");
+  el.setAttribute("aria-valuenow", pct);
+  if ($("ptext").textContent !== text) $("ptext").textContent = text;
+  $("pbar").style.width = pct + "%";
+}
+
+// ------------------------------------------------------------------------------------------------ queueing sprites
+function enqueue(caption) {
+  const key = norm(caption);
+  if (!key) return false;
+  if (sprites.has(key)) { return false; }
+  if (inflight.has(key)) return false;
+  inflight.set(key, now());
+  if (run.firstEnqueueMs == null) run.firstEnqueueMs = now() - run.t0;
+  run.requested++;
+  diffuser.postMessage({ type: "diffuse", items: [{ key, caption: key, seed: hashString(key) }] });
+  paintProgress();
+  return true;
+}
+
+// streamed plan text (lines completed so far) -> captions: repair exactly as the final compile does, then take obj captions and layer words
+function prefetchFromText(text) {
+  try {
+    const rep = repairSceneGraph(text, { vocab: vocabSet });
+    const g = parseSceneGraph(rep.text);
+    for (const o of g.objs) enqueue(o.caption);
+    for (const l of g.layers) enqueue(l.words);
+  } catch (_) { /* prefetch is best effort; the final compile enumerates the exact set */ }
+}
+
+// ------------------------------------------------------------------------------------------------ compile + layout of one scene
+function layoutScene(sc) {
+  sc.resolvedBands = resolveBandGeometry(sc.spec.bands);
+  sc.sortedObjects = seatFarObjects(solveSceneLayout(sc.spec, sc.resolvedBands, LAYOUT, VARIANT), NATIVE_W);
+  // figure / ground: a band too close in lightness to the (real) sprites standing on it is shifted away from them
+  if (AESTHETICS) separateFigureGround(sc.resolvedBands, sc.sortedObjects, (it) => sprites.has(norm(it.prompt)));
+  // stable impression: when the layer colours change after the scene is already on screen, cross-fade instead of snapping
+  const key = sc.resolvedBands.map((b) => `${b.id}:${b.c0}:${b.c1}`).join("|");
+  if (sc.shown && sc.bandKey && key !== sc.bandKey) sc.fade = { from: new Uint8ClampedArray(sc.imageData.data), t0: now() };
+  sc.bandKey = key;
+  sc.dirty = true;
+}
+const FADE_MS = 450, LAYER_WAIT_MS = 2500;
+
+async function buildScene(sc) {
+  const seq = ++sc.compileSeq;
+  const asked = new Set();
+  const inner = makeSpriteLayerColors(layerEngine, { variant: VARIANT });
+  const getLayerColors = async (words, role, time, weather) => { asked.add(norm(words)); return inner(words, role, time, weather); };
+  const res = await compileScene(sc.raw, { seed: 1, repair: true, vocab: vocabSet, spec: "v4", priors, getLayerColors, aesthetics: AESTHETICS });
+  if (seq !== sc.compileSeq || sc.dead) return;
+  sc.spec = res.spec; sc.meta = { time: res.meta.time || "day", weather: res.meta.weather || "clear" }; sc.notes = res.notes;
+  // manual drags are keyed by object id; they apply while the id still names the same caption, and are dropped once the text changed it
+  for (const [id, ov] of [...sc.overrides]) {
+    const o = res.spec.objects.find((x) => String(x.id) === id);
+    if (!o || o.prompt !== ov.prompt) sc.overrides.delete(id); else Object.assign(o, ov.f);
+  }
+  sc.layerKeys = [...asked];
+  const need = new Set(asked);
+  let refs = asked.size;
+  const objLines = new Set();
+  for (const o of res.spec.objects) { need.add(norm(o.prompt)); objLines.add(norm(o.prompt)); }
+  refs += objLines.size;
+  sc.need = need; sc.refs = refs;
+  const repaired = res.meta.repairedText != null ? res.meta.repairedText : sc.raw;
+  if (sc.repaired !== repaired) { sc.repaired = repaired; sc.preEl.textContent = repaired || "none"; }
+  layoutScene(sc);
+  updateTitle(sc);
+  for (const k of need) enqueue(k);   // exact set (also layer words the compiler inferred, which streaming could not know)
+}
+
+function scheduleRebuild(sc) {
+  if (sc.rebuildTimer) return;
+  sc.rebuildTimer = setTimeout(async () => { sc.rebuildTimer = null; if (sc.planDone && !sc.dead) { await buildScene(sc); setStatus(sc); } }, 40);
+}
+
+function allDone() {
+  return run.phase === "planned" && scenes.every((s) => s.planDone && [...s.need].every((k) => sprites.has(k)));
+}
+function maybeFinish() {
+  if (run.phase === "planned" && allDone()) {
+    run.phase = "done";
+    run.totalMs = now() - run.t0;
+    const used = new Set(scenes.flatMap((s) => [...s.need]));
+    run.prefetchOnly = [...run.diffusedKeys].filter((k) => !used.has(k)).length;
+    run.reused = [...used].filter((k) => run.pre.has(k)).length;
+    showSummary(run.totalMs);
+    paintProgress();
+    setControls(true);
+  }
+}
+function setControls(on) {
+  $("go").disabled = !on; $("prompt").disabled = !on;
+  for (const b of $("seg").querySelectorAll("button")) b.disabled = !on;
+}
+
+// ------------------------------------------------------------------------------------------------ worker events
+function onDiffuserMsg(e) {
+  const m = e.data;
+  if (m.type === "sprite") {
+    const rgba = new Uint8ClampedArray(m.rgba);
+    sprites.set(m.key, { ...analyzeSpriteAffordances(rgba), source: `ONNX (${VARIANT})`, oov: m.oov || [] });
+    inflight.delete(m.key);
+    run.newlyDiffused++;
+    if (run.firstSpriteMs == null) run.firstSpriteMs = now() - run.t0;
+    run.diffusedKeys.add(m.key);
+    const t = now() - run.t0;
+    for (const sc of scenes) {
+      if (!sc.need.has(m.key)) continue;
+      if ([...sc.need].every((k) => sprites.has(k))) sc.spritesMs = t;
+      if (sc.planDone) scheduleRebuild(sc);
+      setStatus(sc);
+    }
+    showSummary();
+    paintProgress();
+    maybeFinish();
+  } else if (m.type === "error") {
+    $("summary").innerHTML = `<b style="color:var(--err)">diffuser error: ${esc(m.message)}</b>`;
+  }
+}
+
+async function onRow(m) {
+  const sc = scenes[m.row];
+  if (!sc || sc.dead) return;
+  sc.raw = m.text;
+  if (!m.done) { prefetchFromText(m.text); return; }
+  prefetchFromText(m.text);
+  sc.genRaw = m.text;
+  sc.planMs = m.ms; sc.planDone = true; sc.planDoneAt = now();
+  await buildScene(sc);
+  const t = now() - run.t0;
+  if ([...sc.need].every((k) => sprites.has(k))) sc.spritesMs = t;
+  setStatus(sc);
+  run.rowsDone++;
+  paintProgress();
+  maybeFinish();
+}
+
+function onGen(m) {   // token progress + the plan text so far, ~10 messages/s
+  run.gen = m;
+  scenes.forEach((sc, i) => {
+    if (sc.planDone) return;
+    sc.tokens = m.tokens[i] || 0;
+    if (m.texts[i] && sc.liveEl.textContent !== m.texts[i]) { sc.liveEl.textContent = m.texts[i]; sc.liveEl.scrollTop = sc.liveEl.scrollHeight; }
+    setStatus(sc);
+  });
+  paintProgress();
+}
+
+function onPlannerRun(m) {
+  if (m.type === "gen") onGen(m);
+  else if (m.type === "row") onRow(m);
+  else if (m.type === "done") {
+    run.plannerMsg = m; run.phase = "planned";
+    const toks = m.nTokens.filter((n) => n > 0);
+    if (toks.length) priorTokens = toks.reduce((a, b) => a + b, 0) / toks.length;
+    showSummary(); paintProgress();
+    // rows may all be compiled already; wait for the row handlers (async) before declaring completion
+    setTimeout(maybeFinish, 0);
+    const wait = () => { if (run.rowsDone >= scenes.length) maybeFinish(); else setTimeout(wait, 20); };
+    wait();
+  } else if (m.type === "error") {
+    $("summary").innerHTML = `<b style="color:var(--err)">planner error: ${esc(m.message)}</b>`;
+    run.phase = "idle"; paintProgress();
+    setControls(true);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ generate
+async function generate(prompt) {
+  prompt = prompt.trim();
+  if (!prompt || !ready.planner || !ready.diffuser) return;
+  closeCard();
+  setControls(false);
+  for (const sc of scenes) { sc.dead = true; clearTimeout(sc.rebuildTimer); sc.drag.detach(); }
+  grid.innerHTML = "";
+  const n = sampleCount;
+  grid.className = `grid n${n}`;
+  Object.assign(run, { id: run.id + 1, t0: now(), phase: "planning", rowsDone: 0, requested: 0, newlyDiffused: 0, reused: 0, prefetchOnly: 0, plannerMsg: null, totalMs: null, firstEnqueueMs: null, firstSpriteMs: null, diffusedKeys: new Set(), prompt, pre: new Set(sprites.keys()), gen: null, barMax: 0, n });
+  scenes = run.scenes = Array.from({ length: n }, (_, i) => createScene(i));
+  for (const sc of scenes) setStatus(sc);
+  showSummary(); paintProgress();
+  planner.onmessage = (e) => onPlannerRun(e.data);
+  planner.postMessage({ type: "generate", prompt, rows: ROWS.slice(0, n) });
+}
+$("form").addEventListener("submit", (e) => { e.preventDefault(); generate($("prompt").value); });
+
+// samples control
+function paintSeg() { for (const b of $("seg").querySelectorAll("button")) b.setAttribute("aria-pressed", String(Number(b.dataset.n) === sampleCount)); }
+for (let n = 1; n <= 4; n++) {
+  const b = document.createElement("button");
+  b.type = "button"; b.dataset.n = n; b.textContent = n; b.setAttribute("aria-label", `${n} sample${n > 1 ? "s" : ""}`);
+  b.onclick = () => { sampleCount = n; try { localStorage.setItem(LS_KEY, String(n)); } catch (_) { /* storage blocked */ } paintSeg(); };
+  $("seg").appendChild(b);
+}
+paintSeg();
+
+// ------------------------------------------------------------------------------------------------ expand / edit
+function openCard(sc, edit) {
+  if (!sc.shown) return;
+  if (expanded && expanded !== sc) closeCard();
+  expanded = sc;
+  grid.classList.add("has-exp");
+  sc.card.classList.add("expanded");
+  sc.bExp.textContent = "Close";
+  if (edit && !sc.editing) {
+    sc.editing = true; sc.taDirty = false;
+    sc.taEl.value = sc.repaired || sc.raw;
+    sc.card.classList.add("editing");
+    renderEditMsgs(sc);
+  }
+  sc.drag();
+  sc.dirty = true;
+  sc.card.scrollIntoView({ block: "start" });
+}
+function closeCard() {
+  const sc = expanded;
+  if (!sc) return;
+  if (sc.editing && sc.taDirty) applyEdit(sc);   // Done keeps what was typed
+  sc.editing = false; sc.hoverId = null;
+  sc.card.classList.remove("editing", "expanded");
+  sc.bExp.textContent = "Expand";
+  sc.drag();
+  grid.classList.remove("has-exp");
+  expanded = null;
+  sc.dirty = true;
+  sc.card.scrollIntoView({ block: "nearest" });
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && expanded) closeCard(); });
+
+async function applyEdit(sc) {
+  sc.raw = sc.taEl.value;
+  sc.taDirty = false;
+  await buildScene(sc);   // repairs the text, compiles, re-applies drags by object id, and queues any NEW captions for the diffuser (global dedup)
+  setStatus(sc);
+}
+async function resetEdit(sc) {
+  sc.raw = sc.genRaw; sc.overrides.clear(); sc.taDirty = false;
+  await buildScene(sc);
+  sc.taEl.value = sc.repaired || sc.raw;
+  setStatus(sc);
+}
+function renderEditMsgs(sc) {
+  const rows = sc.notes.filter((n) => n.level === "warn" || /^repair:/.test(n.text)).slice(0, 12);
+  const pend = [...sc.need].filter((k) => !sprites.has(k)).length;
+  const html = rows.map((n) => `<div class="${n.level === "warn" ? (/internal error|line \d+/.test(n.text) ? "err" : "warn") : ""}">${esc(n.text)}</div>`).join("") +
+    (pend ? `<div>diffusing ${pend} new sprite${pend > 1 ? "s" : ""}…</div>` : "") +
+    (sc.overrides.size ? `<div>${sc.overrides.size} moved object${sc.overrides.size > 1 ? "s" : ""} (Reset clears)</div>` : "");
+  if (sc.msgEl.innerHTML !== html) sc.msgEl.innerHTML = html;
+}
+
+// ------------------------------------------------------------------------------------------------ render loop (one shared clock)
+const clock = { tick: 0, acc: 0, last: null };
+function frameLoop(ts) {
+  if (clock.last !== null) { clock.acc += Math.min(0.25, (ts - clock.last) / 1000) * FPS; while (clock.acc >= 1) { clock.tick++; clock.acc -= 1; } }
+  clock.last = ts;
+  for (const sc of scenes) {
+    if (expanded && expanded !== sc) continue;   // hidden cards stay frozen
+    if (!sc.sortedObjects.length && !sc.resolvedBands.length) continue;
+    if (!sc.dirty && sc.lastTick === clock.tick) continue;
+    // first reveal waits for the scene's layer sprites (their colours set the backdrop), so the picture does not repaint in new
+    // colours a moment after it appears; a slow sprite cannot hold it back for more than LAYER_WAIT_MS after the plan finished
+    if (!sc.shown && AESTHETICS && !(sc.planDone && (sc.layerKeys || []).every((k) => sprites.has(k))) && !(sc.planDoneAt && now() - sc.planDoneAt > LAYER_WAIT_MS)) continue;
+    if (sc.frameFor !== sc.sortedObjects || sc.lastTick !== clock.tick) {
+      sc.frame = computeFrame(sc.sortedObjects, clock.tick, { time: sc.meta.time, W: NATIVE_W });
+      sc.frameFor = sc.sortedObjects;
+    }
+    drawSceneBuffer(sc.imageData.data, { resolvedBands: sc.resolvedBands, sortedObjects: sc.sortedObjects, frame: sc.frame, weather: sc.meta.weather, seed: 1 }, clock.tick, LAYOUT);
+    if (sc.fade) {   // linear cross-fade from the last frame shown before the colour change
+      const t = (now() - sc.fade.t0) / FADE_MS;
+      if (t >= 1) sc.fade = null;
+      else { const d = sc.imageData.data, f = sc.fade.from, a = t * t * (3 - 2 * t); for (let i = 0; i < d.length; i += 4) { d[i] = f[i] + (d[i] - f[i]) * a; d[i + 1] = f[i + 1] + (d[i + 1] - f[i + 1]) * a; d[i + 2] = f[i + 2] + (d[i + 2] - f[i + 2]) * a; } }
+    }
+    sc.ctx.putImageData(sc.imageData, 0, 0);
+    if (sc.editing && sc.hoverId) {   // outline of the grabbed / hovered object
+      const it = sc.sortedObjects.find((o) => o.id === sc.hoverId);
+      if (it) { sc.ctx.strokeStyle = "#ffd84a"; sc.ctx.lineWidth = 1; sc.ctx.strokeRect(it.xBox - 0.5, it.yBox - 0.5, it.trimW + 1, it.trimH + 1); }
+    }
+    if (!sc.shown) { sc.shown = true; sc.card.classList.add("has-canvas"); sc.detailsEl.open = false; fitCanvas(sc.canvas); }   // first render exists: swap the skeleton for the canvas
+    sc.lastTick = clock.tick; sc.dirty = !!sc.fade;
+  }
+  requestAnimationFrame(frameLoop);
+}
+requestAnimationFrame(frameLoop);
+
+// ------------------------------------------------------------------------------------------------ loading overlay + worker start
+const mb = (b) => (b / 1e6).toFixed(1);
+const load = {
+  plan: { loaded: 0, total: EST_PLANNER_BYTES, state: "connecting", el: $("mPlan"), err: null },
+  diff: { loaded: 0, total: EST_DIFFUSER_BYTES, state: "connecting", el: $("mDiff"), err: null }
+};
+function paintOverlay() {
+  let L = 0, T = 0;
+  for (const m of Object.values(load)) {
+    const tot = Math.max(m.total, m.loaded), pct = m.state === "ready" ? 100 : Math.min(100, (m.loaded / tot) * 100);
+    m.el.querySelector(".bar i").style.width = pct + "%";
+    m.el.querySelector(".mb").textContent = `${mb(m.state === "ready" ? tot : m.loaded)} / ${mb(tot)} MB`;
+    m.el.querySelector(".st").textContent = m.err ? "error: " + m.err : m.state;
+    m.el.classList.toggle("ready", m.state === "ready");
+    m.el.classList.toggle("error", !!m.err);
+    L += m.state === "ready" ? tot : m.loaded; T += tot;
+  }
+  $("ovBar").style.width = Math.min(100, (L / T) * 100) + "%";
+  $("ovPct").textContent = Math.floor(Math.min(100, (L / T) * 100)) + "%";
+  $("ovMb").textContent = `${mb(L)} / ${mb(T)} MB`;
+  const errs = Object.values(load).filter((m) => m.err);
+  $("ovErr").textContent = errs.length ? "Loading failed: " + errs.map((m) => m.err).join(" | ") : "";
+}
+function maybeHideOverlay() {
+  if (ready.planner && ready.diffuser) {
+    $("overlay").classList.add("hidden");
+    setControls(true); if (!isPhone()) $("prompt").focus();
+    window.__simple.loadedMs = Math.round(now() - tLoad0);
+  }
+}
+// test / debugging handle
+window.__simple = {
+  run, get scenes() { return scenes; }, get sampleCount() { return sampleCount; }, sprites, load, ready, THREADS, generate, loadedMs: null, clock,
+  crossOriginIsolated: self.crossOriginIsolated
+};
+const tLoad0 = now();
+paintOverlay();
+
+// "-fast" bundles (int8 folded to fp32 at load, chunked, subset head: ~20x faster decode, same outputs) use their own worker; ?planner=smollm2-scene-v4 = old path
+planner = new Worker(PLANNER_ID.endsWith("-fast") ? "./simple_planner_worker_fast.js" : "./simple_planner_worker.js", { type: "module" });
+diffuser = new Worker("./simple_diffuser_worker.js", { type: "module" });
+diffuser.onmessage = (e) => {
+  const m = e.data;
+  if (m.type === "progress") { load.diff.loaded = m.loaded; load.diff.total = Math.max(load.diff.total, m.total); load.diff.state = m.loaded >= m.total && m.total ? "compiling session" : "downloading"; paintOverlay(); }
+  else if (m.type === "vocab") { vocabSet = new Set(m.words); }
+  else if (m.type === "ready") { ready.diffuser = true; load.diff.state = "ready"; load.diff.info = m; paintOverlay(); maybeHideOverlay(); }
+  else if (m.type === "error") { load.diff.err = m.message; paintOverlay(); }
+  else onDiffuserMsg(e);
+};
+planner.onmessage = (e) => {
+  const m = e.data;
+  if (m.type === "progress") { load.plan.loaded = m.loaded; load.plan.total = Math.max(load.plan.total, m.total); load.plan.state = m.loaded >= m.total && m.total ? "initialising session" : "downloading"; paintOverlay(); }
+  else if (m.type === "ready") { ready.planner = true; load.plan.state = "ready"; load.plan.info = m; paintOverlay(); maybeHideOverlay(); }
+  else if (m.type === "error") { load.plan.err = m.message; paintOverlay(); }
+};
+planner.onerror = (e) => { load.plan.err = e.message || "planner worker failed to start"; paintOverlay(); };
+diffuser.onerror = (e) => { load.diff.err = e.message || "diffuser worker failed to start"; paintOverlay(); };
+planner.postMessage({ type: "init", base: PLANNER_BASE, modelId: PLANNER_ID, threads: THREADS.planner, lowMem: new URLSearchParams(location.search).get("lowmem") === "1" });
+diffuser.postMessage({ type: "init", base: HF_PIXEL_BASE, variant: VARIANT, threads: THREADS.diffuser, ortUrl: ORT_URL, wasmDir: ORT_WASM_DIR });
+loadVocabPriors(new URL("./vocab_priors.json", location.href).href).then((p) => { priors = p; }).catch(() => { priors = null; });
+</script>
+</body>
+</html>

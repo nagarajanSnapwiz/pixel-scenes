@@ -1,0 +1,11 @@
+{
+ "sft_train": 4568,
+ "sft_valid": 889,
+ "sft_test": 1120,
+ "sft_outputs": 10523,
+ "pixel_vocab_words": 10944,
+ "pixel_vocab_tokens": 9466,
+ "byte_singletons": 235,
+ "subset_size": 10536,
+ "full_vocab": 49152
+}
