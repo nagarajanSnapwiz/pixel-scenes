@@ -59,9 +59,12 @@ docs/                 fast planner notes, screenshots
 
 Training data, labels and checkpoints are not included; the scripts in `training/` expect them under `$SCENE_PROJECT` (see [training/README.md](training/README.md)).
 
-## Credits
+## License and credits
+
+Code and planner weights: [Apache-2.0](LICENSE). Third-party notices are in [NOTICE](NOTICE). Dataset and model attributions, including the CC BY 4.0 notices, are in [ATTRIBUTION.md](ATTRIBUTION.md). Planner model card: [web/models/smollm2-scene-v4-fast/README.md](web/models/smollm2-scene-v4-fast/README.md).
 
 * Planner base model: [HuggingFaceTB/SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) (Apache-2.0).
-* Sprite model: [AnticPan/mini-pixel-art](https://huggingface.co/AnticPan/mini-pixel-art).
-* Runtime: [onnxruntime-web](https://github.com/microsoft/onnxruntime), [transformers.js](https://github.com/huggingface/transformers.js) (tokenizer).
+* Sprite model: [AnticPan/mini-pixel-art](https://huggingface.co/AnticPan/mini-pixel-art) (MIT).
+* Training prompts: Pick-a-Pic v2, COCO Captions, Localized Narratives, PartiPrompts, T2I-CompBench, DiffusionDB, Visual Genome. Labels were written by an OpenAI model.
+* Runtime: [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT), [transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0, tokenizer).
 * [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT).
