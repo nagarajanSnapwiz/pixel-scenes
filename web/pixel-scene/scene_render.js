@@ -7,6 +7,8 @@
 import { buildHorizonHeightfield } from "./scene_compiler.js";
 import { drawHorizon } from "./scene_horizon.js";
 import { drawWeather, FPS } from "./scene_anim.js";
+import { makeParallax, makeView, layerOffset, itemShift, PARALLAX } from "./scene_camera.js";
+import { drawSurroundBack, drawSurroundFront, drawSurroundItem, mergeSurroundItems, surroundBands } from "./scene_surround.js";
 
 let spriteResolver = null;   // (obj, variant) -> analysed sprite | null
 export function setSpriteResolver(fn) { spriteResolver = typeof fn === "function" ? fn : null; }
@@ -365,6 +367,7 @@ const BUILTIN_SPRITES = {
     ]
   },
   "orange cat": {
+    facing: -1,   // native facing (hand-drawn): -x, head on the left
     palette: { O: "#f97316", D: "#c2410c", W: "#ffedd5", E: "#1e293b", P: "#fda4af" },
     rows: [
       "................","................","................","....O.....O.....",
@@ -446,6 +449,7 @@ const BUILTIN_SPRITES = {
     ]
   },
   "side-view knight with sword": {
+    facing: 1,   // native facing (hand-drawn): +x
     palette: { S: "#cbd5e1", D: "#64748b", B: "#3b82f6", G: "#facc15", W: "#f8fafc" },
     rows: [
       ".............W..","......BBBB..WW..",".....SSSSSS.W...",".....SDDDDSW....",
@@ -501,6 +505,7 @@ const BUILTIN_SPRITES = {
   },
   // placeholder hand-drawn sprites for the v4 demo scenes (used only when the m-p1 model is not loaded)
   "camel": {
+    facing: 1,   // native facing (hand-drawn): +x
     palette: { C: "#b9783a", D: "#7a4a1f", E: "#1c1109" },
     rows: [
       "................","................",".............CC.","....CC..CC..CCCC",
@@ -510,6 +515,7 @@ const BUILTIN_SPRITES = {
     ]
   },
   "red dragon": {
+    facing: 1,   // native facing (hand-drawn): +x
     palette: { R: "#dc2626", D: "#7f1d1d", W: "#9f1239", Y: "#fde047", K: "#1c1917" },
     rows: [
       "................","................","....W...........","...WW.......RR..",
@@ -598,6 +604,7 @@ function getActiveSprite(obj, variant) {
 
   const analyzed = {
     ...analyzeSpriteAffordances(rgba),
+    ...(entry && entry.facing ? { facing: entry.facing } : {}),
     source: "Built-in",
     oov: []
   };
@@ -657,14 +664,14 @@ function validShape(band) {
   const sh = band && band.shape;
   return sh && sh.mode === "sprite" && Array.isArray(sh.profile) && sh.profile.length >= 3 ? sh : null;
 }
-function bandHeightfield(band) {
+function bandHeightfield(band, width = NATIVE_W) {
   const sh = validShape(band);
   if (!sh) return null;
   const seed = ((band.seed >>> 0) ^ (Number(sh.seed) >>> 0)) >>> 0;
   const hit = bandHeightfieldCache.get(sh);
-  if (hit && hit.seed === seed && hit.w === NATIVE_W) return hit.hf;
-  const hf = buildHorizonHeightfield(sh.profile, NATIVE_W, seed, { rows: sh.rows || 16 });
-  bandHeightfieldCache.set(sh, { seed, w: NATIVE_W, hf });
+  if (hit && hit.seed === seed && hit.w === width) return hit.hf;
+  const hf = buildHorizonHeightfield(sh.profile, width, seed, { rows: sh.rows || 16 });
+  bandHeightfieldCache.set(sh, { seed, w: width, hf });
   return hf;
 }
 function shapePalette(band) {
@@ -673,18 +680,26 @@ function shapePalette(band) {
   return sh.palette.map(hexToRgb).filter((c) => !(Math.abs(c[0] - band.c0[0]) + Math.abs(c[1] - band.c0[1]) + Math.abs(c[2] - band.c0[2]) < 24));
 }
 
-function renderAllBands(buf, resolvedBands, timeSec, animateShimmer) {
+// view (optional, from scene_camera.makeView): camera + parallax. Every band samples its pattern in LAYER columns wx = x + offset, where
+// offset is the band's own integer layer offset (ground-plane bands: one offset per scanline, view.rowOff[y]). No view = offset 0.
+function renderAllBands(buf, resolvedBands, timeSec, animateShimmer, view = null) {
   for (const band of resolvedBands) {
     const y0 = Math.max(0, band.yTopPx);
     const y1 = Math.min(NATIVE_H, Math.max(y0 + 1, band.yEndPx));
     const spanH = Math.max(1, y1 - y0);
     const { c0, c1, seed, prim } = band;
+    const bf = view ? view.par.bandFactor(band) : 0;
+    const perRow = bf === "rows";
+    const fixedOff = view && !perRow ? layerOffset(view.camX, bf) : 0;
+    const genW = view && !perRow ? view.par.genW(bf) : NATIVE_W;
+    const offAt = perRow ? (y) => view.rowOff[y] : () => fixedOff;
 
     if (prim === "gradient") {
       for (let y = y0; y < y1; y++) {
         const t = (y - y0) / spanH;
+        const o = offAt(y);
         for (let x = 0; x < NATIVE_W; x++) {
-          const bayer = BAYER_4X4[y & 3][x & 3] - 0.5;
+          const bayer = BAYER_4X4[y & 3][(x + o) & 3] - 0.5;
           const stepped = Math.max(0, Math.min(1, Math.round((t + bayer * 0.18) * 6) / 6));
           setPixel(
             buf, x, y,
@@ -698,16 +713,18 @@ function renderAllBands(buf, resolvedBands, timeSec, animateShimmer) {
       // v4: seeded 1-D outline generator for the declared ~shape (scene_horizon.js); colours come from the layer colours
       drawHorizon(buf, NATIVE_W, NATIVE_H, {
         y0, y1, c0, c1, kind: band.shape.kind, seed: band.shape.seed,
-        palette: (band.shape.palette || []).map(hexToRgb), time: band.shape.time, tick: Math.floor(timeSec * FPS)
+        palette: (band.shape.palette || []).map(hexToRgb), time: band.shape.time, tick: Math.floor(timeSec * FPS),
+        worldW: genW, ox: fixedOff
       });
     } else if (prim === "silhouette") {
       // sprite-derived horizon (band.shape from the compiler) when present and valid, else the noise ridge
-      const hf = bandHeightfield(band);
+      const hf = bandHeightfield(band, genW);
       const pal = hf ? shapePalette(band) : [];
-      for (let x = 0; x < NATIVE_W; x++) {
+      for (let sx = 0; sx < NATIVE_W; sx++) {
+        const x = sx + fixedOff;   // layer column: dither / texture / outline are all sampled here
         let hNorm;
         if (hf) {
-          hNorm = 0.14 + hf[x] * 0.72;
+          hNorm = 0.14 + hf[Math.min(genW - 1, x)] * 0.72;
         } else {
           const n1 = valueNoise1D(x * 0.035, seed);
           const n2 = valueNoise1D(x * 0.11, seed + 17) * 0.35;
@@ -727,7 +744,7 @@ function renderAllBands(buf, resolvedBands, timeSec, animateShimmer) {
             const pc = pal[Math.floor(hash2D(x >> 2, y >> 1, seed + 11) * pal.length) % pal.length];
             col = [Math.round(c0[0] * 0.55 + pc[0] * 0.45), Math.round(c0[1] * 0.55 + pc[1] * 0.45), Math.round(c0[2] * 0.55 + pc[2] * 0.45)];
           }
-          setPixel(buf, x, y, col[0], col[1], col[2]);
+          setPixel(buf, sx, y, col[0], col[1], col[2]);
         }
       }
     } else if (prim === "ripples") {
@@ -742,14 +759,16 @@ function renderAllBands(buf, resolvedBands, timeSec, animateShimmer) {
         const rowPeriod = Math.max(2, Math.round(2 + depthT * 4));
         const isStreakRow = ((y - y0) % rowPeriod) === 0;
         const streakLen = Math.max(3, Math.round(4 + depthT * 10));
+        const o = offAt(y);
 
         for (let x = 0; x < NATIVE_W; x++) {
+          const wx = x + o;
           let useHighlight = false;
           if (isStreakRow) {
-            const cell = Math.floor((x + (y % 2 === 0 ? phase : -phase)) / streakLen);
+            const cell = Math.floor((wx + (y % 2 === 0 ? phase : -phase)) / streakLen);
             useHighlight = hash2D(cell, y, seed) > 0.60;
           } else if (y === y0) {
-            useHighlight = (x % 3) !== 0;
+            useHighlight = (wx % 3) !== 0;
           }
           const col = useHighlight ? c1 : [br, bg, bb];
           setPixel(buf, x, y, col[0], col[1], col[2]);
@@ -758,10 +777,12 @@ function renderAllBands(buf, resolvedBands, timeSec, animateShimmer) {
     } else if (prim === "speckle") {
       for (let y = y0; y < y1; y++) {
         const depthT = (y - y0) / spanH;
+        const o = offAt(y);
         for (let x = 0; x < NATIVE_W; x++) {
-          const gx = depthT > 0.55 ? (x >> 1) : x;
+          const wx = x + o;
+          const gx = depthT > 0.55 ? (wx >> 1) : wx;
           const n = hash2D(gx, y, seed);
-          const col = (n > 0.80 || (y === y0 && BAYER_4X4[0][x & 3] > 0.5)) ? c1 : c0;
+          const col = (n > 0.80 || (y === y0 && BAYER_4X4[0][wx & 3] > 0.5)) ? c1 : c0;
           setPixel(buf, x, y, col[0], col[1], col[2]);
         }
       }
@@ -778,8 +799,9 @@ function renderAllBands(buf, resolvedBands, timeSec, animateShimmer) {
       for (let y = y0; y < y1; y++) {
         const depthT = Math.max(0.08, (y - y0 + 1) / spanH);
         const isHoriz = horizRows.has(y);
+        const o = offAt(y);
         for (let x = 0; x < NATIVE_W; x++) {
-          const worldU = (x - vanishX) / (depthT * 1.9);
+          const worldU = (x + o - vanishX) / (depthT * 1.9);
           const rayDist = Math.abs(((worldU % 18) + 18) % 18 - 9);
           const isRay = rayDist < (0.55 / depthT) * 0.45;
           const col = (isHoriz || isRay) ? c1 : c0;
@@ -832,6 +854,9 @@ function solveSceneLayout(spec, resolvedBands, settings, modelVariant) {
   const relOf = (o) => (o.rel === "hang" ? "hang" : "on");
   const kindOf = (o) => (hasManualOf(o) ? "manual" : relOf(o));
   const widthAt = (sprite, scale) => (scale === 0.5 ? sprite.half.trimW : Math.max(1, Math.round(sprite.trimW * scale)));
+  // world wider than the view (settings.worldW, default = view): a root's x (0..10) is a fraction of ITS layer's width, the layer
+  // being its foot scanline on the ground plane / the far or sky layer (scene_camera.js). worldW = NATIVE_W -> layerW = NATIVE_W.
+  const par = makeParallax(resolvedBands, settings.worldW || NATIVE_W);
   const heightAt = (sprite, scale) => (scale === 0.5 ? sprite.half.trimH : Math.max(1, Math.round(sprite.trimH * scale)));
 
   // Pass 1: Initial perspective scales for root band-placed sprites
@@ -845,12 +870,14 @@ function solveSceneLayout(spec, resolvedBands, settings, modelVariant) {
     const yFoot = Number.isFinite(Number(obj.yFoot)) ? Number(obj.yFoot) : NATIVE_H * ((band.yTopNorm / 10) + (dNorm / 10) * ((band.yEndNorm - band.yTopNorm) / 10)) + band.sink;
     const { sRaw, scale } = perspScale(sizeClass, dNorm);
     const sprite = getActiveSprite(obj, modelVariant);
-    const xCenter = NATIVE_W * (xNorm / 10);
+    const parallax = par.objFactor(band, yFoot);
+    const layerW = par.layerW(parallax);
+    const xCenter = layerW * (xNorm / 10);
     const trimW = Math.max(1, Math.round(sprite.trimW * scale));
     const trimH = Math.max(1, Math.round(sprite.trimH * scale));
     solvedById.set(obj.id, {
       raw: obj, id: obj.id, prompt: obj.prompt, seed: obj.seed,
-      isChild: false, band, bandIndex: band.index, hierarchyDepth: 0,
+      isChild: false, band, bandIndex: band.index, hierarchyDepth: 0, parallax, layerW,
       xNorm, dNorm, xCenter, sizeClass, sRaw, scale, scaleRule: "Perspective",
       sprite, trimW, trimH,
       xBox: Math.round(xCenter - trimW / 2), yBox: Math.round(yFoot - trimH), yFoot: Math.round(yFoot),
@@ -950,10 +977,10 @@ function solveSceneLayout(spec, resolvedBands, settings, modelVariant) {
             const push = Math.ceil((overlapX - allowed) * 0.5) + 1;
             if (a.xBox <= b.xBox) {
               a.xBox = Math.max(2, a.xBox - push);
-              b.xBox = Math.min(NATIVE_W - b.trimW - 2, b.xBox + push);
+              b.xBox = Math.min(Math.floor(b.layerW) - b.trimW - 2, b.xBox + push);
             } else {
               b.xBox = Math.max(2, b.xBox - push);
-              a.xBox = Math.min(NATIVE_W - a.trimW - 2, a.xBox + push);
+              a.xBox = Math.min(Math.floor(a.layerW) - a.trimW - 2, a.xBox + push);
             }
           }
         }
@@ -1066,7 +1093,7 @@ function solveSceneLayout(spec, resolvedBands, settings, modelVariant) {
           const yChild = Math.round(parent.yBox + (a.ry / 10) * parent.trimH - (a.py / 10) * a.trimH);
           solvedById.set(a.obj.id, {
             raw: a.obj, id: a.obj.id, prompt: a.obj.prompt, seed: a.obj.seed,
-            isChild: true, useHalfSprite: a.useHalfSprite, rel: a.rel, parent,
+            isChild: true, useHalfSprite: a.useHalfSprite, rel: a.rel, parent, parallax: parent.parallax, layerW: parent.layerW,
             rx, ry: a.ry, px: a.px, py: a.py,
             band: parent.band, bandIndex: parent.bandIndex, hierarchyDepth: parent.hierarchyDepth + 1,
             dNorm: parent.dNorm, sizeClass: a.sizeClass, sRaw: a.sRaw, scale: a.scale, scaleRule: a.rule,
@@ -1090,21 +1117,28 @@ function solveSceneLayout(spec, resolvedBands, settings, modelVariant) {
 // `frame` = computeFrame(sortedObjects, tick) from scene_anim.js: per item the (flipped, deformed) bitmap, the passive+own
 // translation (ox, oy) and extra pixels (flicker sparks / halo). The world waterline (band sink at the fixed yFoot) is NOT
 // moved by the animation, so a bobbing hull is re-masked by the sink zone below every frame.
-function renderSprites(buf, sortedObjects, timeSec, animateShimmer, frame) {
+// view (optional): every sprite is shifted by its own layer's integer offset (itemShift: children use their root's factor), and so are
+// its reflection, contact shadow and sparks; the sink dither is sampled in layer columns so it does not crawl over a moving hull.
+function renderSprites(buf, sortedObjects, timeSec, animateShimmer, frame, view = null) {
   const ripplePhase = animateShimmer ? Math.floor(timeSec * 5) : 0;
   const fe = (item) => (frame && frame.get(item.id)) || null;
+  const camX = view ? view.camX : 0;
+  const offscreen = (x0, w) => x0 + w < -8 || x0 > NATIVE_W + 8;   // whole box (+ halo margin) outside the view
 
   // Pass A: Reflections (from the current animated bitmap, bottom row first)
   for (const item of sortedObjects) {
-    if (item.isChild || item.band.reflect <= 0) continue;
+    if (item.surround || item.isChild || item.noReflect || item.band.reflect <= 0) continue;   // noReflect: an airborne story actor
     const f = fe(item);
     if (!f) continue;
-    const { xBox, trimW, trimH, yFoot } = item;
+    const { trimW, trimH, yFoot } = item;
+    const xBox = item.xBox - itemShift(item, camX);
     const { bmp } = f;
-    for (let dy = 0; dy < trimH; dy++) {
+    if (offscreen(xBox + f.ox - (bmp.padX || 0) - 2, bmp.w + 4)) continue;
+    const bh = bmp.h || trimH;   // pose bitmaps (scene_pose.js) may be taller than the trim box (rows above it: bmp.padTop)
+    for (let dy = 0; dy < bh; dy++) {
       const destY = yFoot + dy;
       if (destY < 0 || destY >= NATIVE_H || destY >= item.band.yEndPx) continue;   // a reflection never leaves its reflecting band
-      const srcRow = trimH - 1 - dy;
+      const srcRow = bh - 1 - dy;
       const fade = Math.max(0, 1 - (dy / (trimH * 0.95)));
       const rowAlpha = Math.round((item.band.reflect === 2 ? 92 : 58) * fade);
       if (rowAlpha <= 2) continue;
@@ -1118,15 +1152,19 @@ function renderSprites(buf, sortedObjects, timeSec, animateShimmer, frame) {
 
   // Pass B: Contact shadows + sprites + sink occlusion
   for (const item of sortedObjects) {
-    const { xBox, yBox, trimW, trimH, yFoot, band, isChild } = item;
+    if (item.surround) { drawSurroundItem(buf, item, camX, view ? view.rowOff : null); continue; }   // ground scatter (scene_surround.js)
+    const { yBox, trimW, trimH, yFoot, band, isChild } = item;
     const f = fe(item);
     if (!f) continue;
+    const shift = itemShift(item, camX);
+    const xBox = item.xBox - shift;
     const sinkPx = isChild ? 0 : band.sink;
     const ox = f.ox, oy = f.oy;
+    if (offscreen(xBox + ox - (f.bmp.padX || 0), f.bmp.w)) continue;
 
     if (!isChild && sinkPx === 0 && !(band.isOverlay && band.prim === "silhouette")) {
       const cx = xBox + ox + trimW * 0.5;
-      const rx = Math.max(3, trimW * 0.44);
+      const rx = Math.max(3, trimW * 0.44 * (f.shadowK ?? 1));   // shadowK: an airborne actor's shadow shrinks (scene_story.js)
       for (let sy = yFoot - 1; sy <= yFoot + 1; sy++) {
         for (let sx = Math.floor(cx - rx); sx <= Math.ceil(cx + rx); sx++) {
           const nx = (sx - cx) / rx;
@@ -1137,8 +1175,9 @@ function renderSprites(buf, sortedObjects, timeSec, animateShimmer, frame) {
     }
 
     const data = f.bmp.data, bw = f.bmp.w, padX = f.bmp.padX || 0;   // padX: columns added left/right for sheared rows
-    for (let dy = 0; dy < trimH; dy++) {
-      const destY = yBox + oy + dy;
+    const bh = f.bmp.h || trimH, padTop = f.bmp.padTop || 0;          // padTop: rows added above the trim box (pose stretch / rear)
+    for (let dy = 0; dy < bh; dy++) {
+      const destY = yBox + oy + dy - padTop;
       if (destY < 0 || destY >= NATIVE_H) continue;
       const inSinkZone = sinkPx > 0 && destY >= (yFoot - sinkPx);
       for (let dx = 0; dx < bw; dx++) {
@@ -1148,8 +1187,9 @@ function renderSprites(buf, sortedObjects, timeSec, animateShimmer, frame) {
         if (data[sIdx + 3] === 0) continue;
         const r = data[sIdx], g = data[sIdx + 1], b = data[sIdx + 2];
         if (inSinkZone) {
-          const bayer = BAYER_4X4[destY & 3][destX & 3];
-          if (destY === yFoot - sinkPx && (destX + ripplePhase) % 3 !== 0) {
+          const wx = destX + shift;   // layer column
+          const bayer = BAYER_4X4[destY & 3][wx & 3];
+          if (destY === yFoot - sinkPx && (wx + ripplePhase) % 3 !== 0) {
             setPixel(buf, destX, destY, band.c1[0], band.c1[1], band.c1[2], 225);
           } else if (bayer > 0.35) {
             setPixel(buf, destX, destY, band.c0[0], band.c0[1], band.c0[2], 215);
@@ -1166,14 +1206,61 @@ function renderSprites(buf, sortedObjects, timeSec, animateShimmer, frame) {
   }
 }
 
-// One frame of a compiled scene into an RGBA buffer (NATIVE_W x NATIVE_H): bands -> sprites -> weather.
-// scene = { resolvedBands, sortedObjects, frame (computeFrame result), weather, seed }; settings.animateShimmer toggles the water shimmer.
+// Optional procedural foreground strip (parallax PARALLAX.fg, nearer than the nearest ground row): sparse grass tufts / reeds in a dark
+// shade of the bottom ground band's colours, rooted on the bottom row, tips swaying 1px. Sampled in its own layer columns, so it scrolls
+// without seams; drawn only when the camera can move (worldW > view) and settings.foreground is on.
+function drawForeground(buf, view, resolvedBands, tick, seed) {
+  const bottom = resolvedBands.filter((b) => !b.isOverlay && b.yEndPx >= NATIVE_H - 1).pop() || resolvedBands[resolvedBands.length - 1];
+  if (!bottom || !(bottom.prim === "speckle" || bottom.prim === "ripples")) return;   // grass / reeds only outdoors (no tufts on a floor grid)
+  const water = bottom.prim === "ripples";
+  const shade = (c, k) => [Math.round(c[0] * k), Math.round(c[1] * k), Math.round(c[2] * k)];
+  const cBase = shade(bottom.c0, 0.34), cMid = shade(bottom.c0, 0.5), cTip = shade(bottom.c1, 0.62);
+  const o = layerOffset(view.camX, view.par.P.fg);
+  const CELL = 16, s0 = ((seed | 0) + 4242) | 0;
+  const c0 = Math.floor(o / CELL) - 1, c1 = Math.floor((o + NATIVE_W) / CELL) + 1;
+  for (let c = c0; c <= c1; c++) {
+    if (hash2D(c, 1, s0) > (water ? 0.3 : 0.42)) continue;   // sparse clumps
+    const wC = 4 + Math.floor(hash2D(c, 2, s0) * 6);
+    const x0 = c * CELL + Math.floor(hash2D(c, 3, s0) * (CELL - wC));
+    const hMax = (water ? 9 : 6) + Math.floor(hash2D(c, 4, s0) * (water ? 9 : 8));
+    const mid = (wC - 1) / 2;
+    const swayPh = Math.sin(((tick + c * 5) * 2 * Math.PI) / 12);
+    for (let i = 0; i < wC; i++) {
+      if (i > 0 && i < wC - 1 && hash2D(c, 10 + i, s0) < 0.25) continue;
+      const e = mid > 0 ? Math.abs(i - mid) / mid : 0;                       // 0 centre .. 1 edge
+      const h = Math.max(2, Math.round(hMax * (1 - 0.55 * e * e) * (0.65 + 0.35 * hash2D(c, 20 + i, s0))));
+      const out = i < mid ? -1 : i > mid ? 1 : 0;                           // edge blades lean outwards
+      const bx = x0 + i - o;
+      for (let k = 0; k < h; k++) {
+        const u = k / Math.max(1, h - 1);
+        const dx = (u > 0.55 && e > 0.3 ? out : 0) + (u > 0.85 && e > 0.75 ? out : 0) + (u > 0.7 && swayPh > 0.5 ? 1 : 0);
+        const col = u > 0.7 ? cTip : u > 0.3 || ((bx + k) & 1) ? cMid : cBase;
+        setPixel(buf, bx + dx, NATIVE_H - 1 - k, col[0], col[1], col[2]);
+      }
+    }
+    for (let i = -1; i <= wC; i++) setPixel(buf, x0 + i - o, NATIVE_H - 1, cBase[0], cBase[1], cBase[2]);   // root lip
+  }
+}
+
+// One frame of a compiled scene into an RGBA buffer (NATIVE_W x NATIVE_H): bands -> sprites -> foreground -> weather.
+// scene = { resolvedBands, sortedObjects, frame (computeFrame result), weather, seed, worldW?, camera?, surround? }; settings.animateShimmer toggles
+// the water shimmer, settings.worldW / settings.camera are used when the scene does not carry them, settings.foreground adds the
+// procedural foreground strip. worldW = NATIVE_W (the default) with the camera at 0 is byte-identical to the single-screen renderer.
 export function drawSceneBuffer(buf, scene, tick, settings = {}) {
   const t = tick / FPS;
   const shimmer = settings.animateShimmer !== false;
-  renderAllBands(buf, scene.resolvedBands, t, shimmer);
-  renderSprites(buf, scene.sortedObjects, t, shimmer, scene.frame);
-  drawWeather(buf, NATIVE_W, NATIVE_H, scene.weather || "clear", tick, scene.seed ?? 1);
+  const worldW = scene.worldW || settings.worldW || NATIVE_W;
+  const camera = scene.camera || settings.camera || null;
+  const view = worldW > NATIVE_W || (camera && camera.x) ? makeView(makeParallax(scene.resolvedBands, worldW), camera) : null;
+  renderAllBands(buf, scene.surround ? surroundBands(scene.surround, scene.resolvedBands) : scene.resolvedBands, t, shimmer, view);
+  // scene.surround (optional): a scene_surround.js plan -- far row + ceiling behind, ground scatter y-sorted with the sprites, ceiling front
+  // row + foreground instances in front (they replace the procedural grass strip). Absent = the renderer is unchanged.
+  const sur = scene.surround || null, camX = view ? view.camX : 0;
+  if (sur) drawSurroundBack(buf, sur, camX);
+  renderSprites(buf, sur ? mergeSurroundItems(scene.sortedObjects, sur.ground) : scene.sortedObjects, t, shimmer, scene.frame, view);
+  if (sur) drawSurroundFront(buf, sur, camX);
+  if (view && settings.foreground && view.par.M > 0 && !(sur && sur.fore.length)) drawForeground(buf, view, scene.resolvedBands, tick, scene.seed ?? 1);
+  drawWeather(buf, NATIVE_W, NATIVE_H, scene.weather || "clear", tick, scene.seed ?? 1, view ? layerOffset(view.camX, PARALLAX.weather) : 0);
 }
 
 // ------------------------------------------------------------------------------------------------ drag-to-move (shared by index.html and simple.html)
@@ -1183,20 +1270,29 @@ export function clientToNative(canvas, clientX, clientY) {
   return { nx: ((clientX - rect.left) / rect.width) * NATIVE_W, ny: ((clientY - rect.top) / rect.height) * NATIVE_H };
 }
 
-// Topmost solved sprite whose trimmed box contains the native point.
-export function hitTestSprite(sortedObjects, nx, ny) {
+// Topmost solved sprite whose trimmed box (as drawn: shifted by its layer offset for camera x camX) contains the native point.
+export function hitTestSprite(sortedObjects, nx, ny, camX = 0) {
   for (let i = sortedObjects.length - 1; i >= 0; i--) {
     const it = sortedObjects[i];
-    if (nx >= it.xBox && nx <= it.xBox + it.trimW && ny >= it.yBox && ny <= it.yBox + it.trimH) return it;
+    const x0 = it.xBox - itemShift(it, camX);
+    if (nx >= x0 && nx <= x0 + it.trimW && ny >= it.yBox && ny <= it.yBox + it.trimH) return it;
   }
   return null;
+}
+// Screen-space box of a solved sprite for camera x camX (outlines, hover).
+export function screenBox(it, camX = 0) {
+  return { x: it.xBox - itemShift(it, camX), y: it.yBox, w: it.trimW, h: it.trimH };
 }
 
 // Move one object to the native point (nx, ny) by editing its RAW spec entry: a root changes (x, d) (+ yFoot when it already carries one),
 // a child changes its contact override (rx, ry) on the parent. offset = grab offset from the sprite's foot centre, taken at pointer-down.
 // Children follow their parent automatically because the solver places them relative to it. Returns the edited field names.
-export function dragObjectTo(solved, raw, nx, ny, offset = { x: 0, y: 0 }) {
+// world (optional): { worldW, camX, resolvedBands } -- the scene's world / camera; nx, ny are VIEW pixels, converted to the layer of the
+// object's new foot row (so a drop lands where the pointer is, whatever the parallax of that row).
+export function dragObjectTo(solved, raw, nx, ny, offset = { x: 0, y: 0 }, world = null) {
+  const camX = world ? world.camX || 0 : 0;
   if (solved.isChild && solved.parent) {
+    nx += itemShift(solved, camX);   // into the host's layer
     const p = solved.parent;
     const newRx = ((nx - solved.trimW * 0.5 + (solved.px / 10) * solved.trimW - p.xBox) / Math.max(1, p.trimW)) * 10;
     const newRy = ((ny - solved.trimH * 0.5 + (solved.py / 10) * solved.trimH - p.yBox) / Math.max(1, p.trimH)) * 10;
@@ -1209,7 +1305,13 @@ export function dragObjectTo(solved, raw, nx, ny, offset = { x: 0, y: 0 }) {
   const footPx = ny - offset.y - band.sink;
   const bandTopPx = (band.yTopNorm / 10) * NATIVE_H;
   const bandSpanPx = Math.max(1, ((band.yEndNorm - band.yTopNorm) / 10) * NATIVE_H);
-  raw.x = Number(Math.max(0.5, Math.min(9.5, (centerPx / NATIVE_W) * 10)).toFixed(1));
+  let layerX = centerPx, layerW = NATIVE_W;
+  if (world && (world.worldW > NATIVE_W || camX)) {
+    const par = makeParallax(world.resolvedBands || [], world.worldW || NATIVE_W);
+    const f = Number.isFinite(Number(raw.yFoot)) ? solved.parallax : par.objFactor(band, footPx + band.sink);
+    layerX = centerPx + layerOffset(camX, f); layerW = par.layerW(f);
+  }
+  raw.x = Number(Math.max(0.5, Math.min(9.5, (layerX / layerW) * 10)).toFixed(1));
   raw.d = Number(Math.max(0.2, Math.min(9.8, ((footPx - bandTopPx) / bandSpanPx) * 10)).toFixed(1));
   const fields = ["x", "d"];
   if (Number.isFinite(Number(raw.yFoot))) { raw.yFoot = Math.round(footPx + band.sink); fields.push("yFoot"); }   // far-band objects carry an explicit foot row
@@ -1222,17 +1324,19 @@ export function dragObjectTo(solved, raw, nx, ny, offset = { x: 0, y: 0 }) {
 //   enabled()             -> optional; false = ignore pointers (e.g. page not in edit mode)
 //   onStart(item) / onMove(item, raw, fields) / onEnd(item) / onHover(item|null)
 // The canvas gets touch-action:none while enabled() so touch drags do not scroll the page. Returns a detach function.
-export function attachSceneDrag(canvas, { getObjects, getRaw, enabled = () => true, onStart, onMove, onEnd, onHover }) {
+//   getWorld()            -> optional { worldW, camX, resolvedBands }: the camera the picture was drawn with (pointer -> layer coords)
+export function attachSceneDrag(canvas, { getObjects, getRaw, getWorld = () => null, enabled = () => true, onStart, onMove, onEnd, onHover }) {
   let dragId = null, offset = { x: 0, y: 0 }, hover = null;
+  const camOf = () => { const w = getWorld(); return w ? w.camX || 0 : 0; };
   const down = (e) => {
     if (!enabled()) return;
     const { nx, ny } = clientToNative(canvas, e.clientX, e.clientY);
-    const hit = hitTestSprite(getObjects(), nx, ny);
+    const hit = hitTestSprite(getObjects(), nx, ny, camOf());
     if (!hit) return;
     e.preventDefault();
     try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* synthetic events */ }
     dragId = hit.id; hover = hit.id;
-    offset = { x: nx - (hit.xBox + hit.trimW * 0.5), y: ny - hit.yFoot };
+    offset = { x: nx - (hit.xBox - itemShift(hit, camOf()) + hit.trimW * 0.5), y: ny - hit.yFoot };
     if (onStart) onStart(hit);
   };
   const move = (e) => {
@@ -1240,10 +1344,10 @@ export function attachSceneDrag(canvas, { getObjects, getRaw, enabled = () => tr
     const { nx, ny } = clientToNative(canvas, e.clientX, e.clientY);
     if (dragId !== null) {
       const solved = getObjects().find((o) => o.id === dragId), raw = getRaw(dragId);
-      if (solved && raw) { const fields = dragObjectTo(solved, raw, nx, ny, offset); if (onMove) onMove(solved, raw, fields); }
+      if (solved && raw) { const fields = dragObjectTo(solved, raw, nx, ny, offset, getWorld()); if (onMove) onMove(solved, raw, fields); }
       return;
     }
-    const hit = hitTestSprite(getObjects(), nx, ny), id = hit ? hit.id : null;
+    const hit = hitTestSprite(getObjects(), nx, ny, camOf()), id = hit ? hit.id : null;
     if (id !== hover) { hover = id; canvas.style.cursor = id ? "grab" : "default"; if (onHover) onHover(hit); }
   };
   const up = () => {
@@ -1267,5 +1371,5 @@ export {
   NATIVE_W, NATIVE_H, BAYER_4X4, BASE_SCALE_BY_SIZE, maxChildToParentWidthRatio,
   hashString, mulberry32, seededStandardNormal, hash2D, valueNoise1D, hexToRgb,
   buildCrispHalfSprite, analyzeSpriteAffordances, BUILTIN_SPRITES, getActiveSprite,
-  resolveBandGeometry, setPixel, renderAllBands, solveSceneLayout, renderSprites
+  resolveBandGeometry, setPixel, renderAllBands, solveSceneLayout, renderSprites, drawForeground
 };

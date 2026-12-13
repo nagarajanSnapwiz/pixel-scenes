@@ -13,6 +13,7 @@ layer <role>: <words>[ ~<shape>]                 # 0+ lines, back to front. role
                                                  # ~shape REQUIRED on `far`, FORBIDDEN on every other role
 obj <id>: <caption>[ x<N>] [<size>] ~<anim>      # 0+ lines (0 only for landscape-only scenes with >=1 layer). id unique. xN = count (2..9). size REQUIRED. anim REQUIRED
 rel <id> <relation> <id|layer-role>              # 0+ lines
+surround <role>: <caption>[, <caption>]{0,2}     # OPTIONAL extension, 0-4 lines after the rels (see "Surroundings" below). role ∈ far, ceiling, ground, fore
 ```
 Or, if nothing drawable is described (abstract concept, text/logo/UI request, only a named person with no depictable content):
 ```
@@ -74,6 +75,34 @@ none
 - ids: lowercase `[a-z][a-z0-9_]{0,11}`, unique. Each layer role at most once; layer text 1–3 words.
   **Landscape-only scenes**: v4 allows 0 objs when there is ≥1 layer ("a wide desert with dunes" → setting + layers only). Never invent objs to fill it; `none` only when nothing drawable at all. Objects ordered roughly by importance in the text. Max 8 obj lines.
 - Layers only for backdrop surfaces that the text states or that the setting clearly implies (beach → sky, water, ground).
+
+## Surroundings (optional extension: `surround` lines)
+Not in the v4 training labels; the compiler accepts them so a later planner / story model can choose the scene's environment sprites.
+```
+surround <role>: <caption>[, <caption>]{0,2}
+```
+- `role` ∈ `far` (small, hazy instances along the horizon; indoors along the back wall) · `ceiling` (hanging from the top edge: caves,
+  mines, tunnels, dungeons, interiors; upright sprites are drawn upside down, lamps / lanterns / chandeliers hang on a cord) ·
+  `ground` (scattered on the ground plane at several depths, y-sorted with the objects) · `fore` (occasional big dark instances cut
+  by the bottom edge). This is the same line as in `SPEC_v5.md`, where the planner learns to write it.
+- 1–3 captions per line, comma-separated; each caption 1–4 words, every word in the sprite vocab (same rule as obj captions). They are
+  generic, repeatable environment pieces, not the scene's subjects: `crystal rock`, `pine tree`, `bush`, `cactus`, `bookshelf`, `coral`.
+- Each role at most once per scene; a scene may have none. The parser accepts them anywhere; the repair step writes them after the
+  `rel` lines in the order far, ceiling, ground, fore.
+- **If a scene has ANY surround line, the model decides**: the compiler adds no other roles (a scene with only `surround ground:` gets no
+  ceiling). Only a scene with no surround line at all gets the compiler's keyword rules (setting + layer words -> biome -> captions,
+  `scene_surround.js`), which always emit all of ground / far / fore, plus ceiling for enclosed places.
+- Repair: captions lowercased, out-of-vocab words dropped, the last 4 words kept, at most 3 captions; a line with an unknown role, no
+  colon, no usable caption, or a role already given is dropped (like any other unrecognised line).
+```
+setting: mine | time: day | weather: clear
+layer ground: rock
+obj astronaut: astronaut [small] ~patrol
+surround far: crystal rock
+surround ceiling: crystal cluster
+surround ground: crystal rock, crystal cluster
+surround fore: crystal cluster
+```
 
 ## Example
 Input: `a camel walking past a cactus and a campfire, a treasure chest in the sand, desert at dusk with dunes in the distance`

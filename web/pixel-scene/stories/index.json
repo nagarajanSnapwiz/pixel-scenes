@@ -1,0 +1,10 @@
+{ "stories": [
+  { "name": "fox_rabbit", "title": "The fox and the rabbit (sneak, hop away, chase)" },
+  { "name": "lion_deer", "title": "The lion and the two deer (graze, alert, crouch, pounce, flee)" },
+  { "name": "dog_cat_river", "title": "The dog, the cat and the river (follow, drink, exit)" },
+  { "name": "monkey_panda", "title": "The monkey and the panda (enter, sit, say, leave together)" },
+  { "name": "zebras_lion", "title": "Zebras, a lion and a giraffe (appear, flee, sync)" },
+  { "name": "park_dogs", "title": "Dogs at play and a cat (bow, hop, bark, chase)" },
+  { "name": "farm", "title": "On the farm (graze, trot, rear, run off)" },
+  { "name": "wolves", "title": "Two wolves, dusk to night (two scenes, sit, lie, think)" }
+] }

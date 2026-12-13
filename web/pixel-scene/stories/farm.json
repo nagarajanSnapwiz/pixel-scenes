@@ -1,0 +1,17 @@
+{
+  "title": "On the farm (graze, trot, rear, run off)",
+  "source": "animal-rigs motion/eval/narrations.json (dev set) items b4 (sheep grazing), l6 (a piglet trots up to a hog) and t5 (the horse rears, then the cow runs off), joined into one scene",
+  "text": "A sheep is grazing in the field. A piglet trots up to a hog. The horse rears, then the cow runs off.",
+  "sentences": ["A sheep is grazing in the field.", "A piglet trots up to a hog.", "The horse rears, then the cow runs off."],
+  "scenes": [{
+    "place": "field", "time": "day", "caption": null,
+    "cast": [{ "id": "sheep", "species": "sheep" }, { "id": "pig", "species": "pig" }, { "id": "pig2", "species": "pig" }, { "id": "horse", "species": "horse" }, { "id": "cow", "species": "cow" }],
+    "beats": [
+      { "who": ["sheep"], "do": "graze", "s": 0, "for": 2.5 },
+      { "who": ["pig"], "do": "trot", "rel": "toward", "target": ["pig2"], "s": 1, "stop": 4 },
+      { "who": ["horse"], "do": "rear", "s": 2, "for": 1.4 },
+      { "who": ["cow"], "do": "gallop", "rel": "exit", "s": 2, "dir": "right" }
+    ],
+    "setup": { "cast": { "sheep": { "x": 2.0, "d": 4.6, "face": "right" }, "pig": { "x": 2.9, "d": 7.6, "face": "right", "scale": 2 }, "pig2": { "x": 5.2, "d": 7.0, "face": "left" }, "horse": { "x": 6.6, "d": 4.2, "face": "left" }, "cow": { "x": 7.6, "d": 6.6, "face": "left" } } }
+  }]
+}

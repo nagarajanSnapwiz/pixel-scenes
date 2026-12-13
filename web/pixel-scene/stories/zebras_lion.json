@@ -1,0 +1,112 @@
+{
+  "title": "The zebras, the lion and the giraffe (appear, flee, sync)",
+  "source": "animal-rigs motion/eval/narrations.json (dev set) item sh2; IR from its expect block ('appeared' / 'arrived' = stand after walking in; 'and the lion left' synced with the giraffe's arrival)",
+  "text": "Two zebras stood on the savanna. A lion appeared. The zebras fled. Then a giraffe arrived and the lion left.",
+  "sentences": [
+    "Two zebras stood on the savanna.",
+    "A lion appeared.",
+    "The zebras fled.",
+    "Then a giraffe arrived and the lion left."
+  ],
+  "scenes": [
+    {
+      "place": "savanna",
+      "time": "dusk",
+      "caption": null,
+      "cast": [
+        {
+          "id": "zebra",
+          "species": "zebra"
+        },
+        {
+          "id": "zebra2",
+          "species": "zebra"
+        },
+        {
+          "id": "lion",
+          "species": "lion"
+        },
+        {
+          "id": "giraffe",
+          "species": "giraffe"
+        }
+      ],
+      "beats": [
+        {
+          "who": [
+            "zebra",
+            "zebra2"
+          ],
+          "do": "stand",
+          "s": 0,
+          "for": 1.5
+        },
+        {
+          "who": [
+            "lion"
+          ],
+          "do": "stand",
+          "s": 1,
+          "for": 1
+        },
+        {
+          "who": [
+            "zebra",
+            "zebra2"
+          ],
+          "do": "gallop",
+          "rel": "away",
+          "target": [
+            "lion"
+          ],
+          "s": 2,
+          "dist": 100
+        },
+        {
+          "who": [
+            "giraffe"
+          ],
+          "do": "stand",
+          "s": 3,
+          "for": 1.5
+        },
+        {
+          "who": [
+            "lion"
+          ],
+          "do": "walk",
+          "rel": "exit",
+          "s": 3,
+          "sync": "with",
+          "dir": "left"
+        }
+      ],
+      "setup": {
+        "cast": {
+          "zebra": {
+            "x": 4.4,
+            "d": 5.0,
+            "face": "left"
+          },
+          "zebra2": {
+            "x": 5.4,
+            "d": 7.2,
+            "face": "left"
+          },
+          "lion": {
+            "x": 1.8,
+            "d": 6.4,
+            "off": true,
+            "side": "left"
+          },
+          "giraffe": {
+            "x": 5.2,
+            "d": 3.4,
+            "off": true,
+            "side": "right"
+          }
+        }
+      }
+    }
+  ]
+}

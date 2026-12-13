@@ -31,7 +31,9 @@ export const TICKS = 12;
 export const FPS = 8;
 export const ANIMS = ['none', 'breathe', 'sway', 'bob', 'flicker', 'patrol'];
 export const MIN_INTERNAL_H = 8;
-export const NATIVE_FACING_RIGHT = true;       // sprites are assumed to face +x; `faces` flips them when the target is on the left
+// Native facing is per sprite (spriteFacing below): the diffusion model draws side-view animals facing -x (left), the hand-drawn
+// built-ins mostly face +x. A sprite is flipped when the heading it should show differs from its native facing.
+export const NATIVE_FACING_RIGHT = true;       // legacy default, used only for mirror-symmetric sprites (where a flip is invisible)
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const sround = (v) => (v < 0 ? -Math.floor(-v + 0.5) : Math.floor(v + 0.5));   // symmetric rounding (no -0)
@@ -156,7 +158,7 @@ export function applyField(bmp, disp, pad = 0) {
 const phaseOf = (seed) => hashString(`phase|${seed}`) % TICKS;
 
 // triangle-wave position along [lo, hi] at speed 1px / 2 ticks
-function patrolPos(k, seed, lo, hi) {
+export function patrolPos(k, seed, lo, hi) {
   const L = hi - lo;
   if (L < 2) return { dx: Math.round((lo + hi) / 2), heading: 1, moving: false };
   const off = hashString(`pp|${seed}`) % (2 * L);
@@ -216,7 +218,7 @@ export function planMotion(anim, bmp, k, o = {}) {
     if (internal) plan.disp = (x, y) => [0, y >= zoneTop && (stepOdd ? x >= midX : x < midX) ? -1 : 0];
     if (!o.noTravel && o.hi != null && o.lo != null) {
       const p = patrolPos(k, seed, o.lo, o.hi);
-      plan.tx = p.dx; plan.heading = p.heading;
+      plan.tx = p.dx; plan.heading = p.moving ? p.heading : 0;
     }
   }
   return plan;
@@ -305,8 +307,54 @@ export function flickerFrame(bmp, k, seed, o = {}) {
 // ---------------------------------------------------------------------------------------------
 // facing
 // ---------------------------------------------------------------------------------------------
-// item.raw.faces = [target ids]. The subject is flipped so that it faces the nearest target: native facing is +x, so flip when
-// the target's centre is to the left. Both halves of a mutual `faces` pair come out right (left one unflipped, right one flipped).
+// Native facing of a 16x16 sprite from its pixels: +1 = faces +x (right), -1 = faces -x (left).
+//   * an explicit sprite.facing (the hand-drawn built-ins) wins;
+//   * an exactly mirror-symmetric sprite has no facing: the legacy +x (a flip is invisible anyway);
+//   * otherwise score = eye + 1.5 * head mass, both in [-1, 1] relative to the opaque box centre:
+//       eye   mean x of interior pixels in the top 60% that are much darker than all 4 neighbours (eyes, nostrils);
+//       mass  mean x of the "thick" pixels (opaque with all 4 neighbours opaque) in the top half: heads and necks, not tails,
+//             legs or ears.
+//     Right only when score > 0.3; anything less clear is left, which is how the model draws side-view animals (117/117 dumped
+//     diffusion sprites face left; mirrored copies are called right 92/117 times).
+// Cached per sprite object (live sprites are cached per caption, so this is a per-caption cache).
+const facingCache = new WeakMap();
+export function spriteFacingScore(rgba) {
+  const A = (x, y) => x >= 0 && y >= 0 && x < 16 && y < 16 && rgba[(y * 16 + x) * 4 + 3] > 0;
+  const lum = (x, y) => { const i = (y * 16 + x) * 4; return 0.3 * rgba[i] + 0.59 * rgba[i + 1] + 0.11 * rgba[i + 2]; };
+  let x0 = 16, x1 = -1, y0 = 16, y1 = -1;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (A(x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return { score: 0, symmetric: true };
+  let symmetric = true;
+  for (let y = y0; y <= y1 && symmetric; y++) for (let x = x0; x <= x1; x++) {
+    const i = (y * 16 + x) * 4, j = (y * 16 + (x0 + x1 - x)) * 4;
+    if (rgba[i + 3] !== rgba[j + 3] || (rgba[i + 3] && (rgba[i] !== rgba[j] || rgba[i + 1] !== rgba[j + 1] || rgba[i + 2] !== rgba[j + 2]))) { symmetric = false; break; }
+  }
+  const cx = (x0 + x1) / 2, hw = Math.max(1, (x1 - x0) / 2), h = y1 - y0 + 1;
+  const inner = (x, y) => A(x, y) && A(x - 1, y) && A(x + 1, y) && A(x, y - 1) && A(x, y + 1);
+  let m = 0, mc = 0, e = 0, ec = 0;
+  for (let y = y0; y < y0 + h * 0.5; y++) for (let x = x0; x <= x1; x++) if (inner(x, y)) { m += (x - cx) / hw; mc++; }
+  for (let y = y0 + 1; y < y0 + h * 0.6; y++) for (let x = x0 + 1; x < x1; x++) {
+    if (!inner(x, y)) continue;
+    const L0 = lum(x, y), nb = [lum(x - 1, y), lum(x + 1, y), lum(x, y - 1), lum(x, y + 1)];
+    if (nb.every((v) => v - L0 > 45) || nb.filter((v) => v - L0 > 60).length >= 3) { e += (x - cx) / hw; ec++; }
+  }
+  const eye = ec ? e / ec : 0, mass = mc ? m / mc : 0;
+  return { score: eye + 1.5 * mass, eye, mass, symmetric };
+}
+export function spriteFacing(sprite) {
+  if (!sprite) return 1;
+  if (sprite.facing === 1 || sprite.facing === -1) return sprite.facing;
+  if (facingCache.has(sprite)) return facingCache.get(sprite);
+  let f = NATIVE_FACING_RIGHT ? 1 : -1;
+  if (sprite.rgba && sprite.rgba.length >= 1024) {
+    const r = spriteFacingScore(sprite.rgba);
+    if (!r.symmetric) f = r.score > 0.3 ? 1 : -1;
+  }
+  facingCache.set(sprite, f);
+  return f;
+}
+// item.raw.faces = [target ids]. The subject is flipped when the direction of its nearest target differs from the sprite's native
+// facing (spriteFacing). Both halves of a mutual `faces` pair come out right.
 export function computeFacing(items) {
   const byId = new Map(items.map((i) => [i.id, i]));
   const flips = new Map();
@@ -324,7 +372,7 @@ export function computeFacing(items) {
     if (!best) continue;
     const dir = Math.sign(best.t.xBox + best.t.trimW / 2 - cx);
     if (dir === 0) continue;
-    flips.set(it.id, NATIVE_FACING_RIGHT ? dir < 0 : dir > 0);
+    flips.set(it.id, dir !== spriteFacing(it.sprite));
   }
   return flips;
 }
@@ -369,6 +417,19 @@ export function resolveAnim(item) {
   return anim;
 }
 
+const itemSeed = (it) => (it.raw && Number.isFinite(Number(it.raw.seed)) ? Number(it.raw.seed) : hashString(it.id)) | 0;
+// Patrol range of a walking sprite (relative to its home position): a child walks its host's support span, a root walks
+// +-1.2x its width inside its layer (item.layerW when the scene has a world wider than the view, else W), never into a neighbour.
+export function patrolRange(it, items, W = 192) {
+  let lo, hi;
+  if (it.isChild && it.parent) { lo = it.parent.xBox - it.xBox; hi = it.parent.xBox + it.parent.trimW - (it.xBox + it.trimW); }
+  else { const LW = it.layerW || W, R = clamp(Math.round(it.trimW * 1.2), 8, 24); lo = Math.max(-R, 2 - it.xBox); hi = Math.min(R, LW - 2 - (it.xBox + it.trimW)); }
+  const nb = patrolNeighbourBounds(it, items);
+  lo = Math.max(lo, nb.lo); hi = Math.min(hi, nb.hi);
+  if (hi < lo) { lo = 0; hi = 0; }
+  return { lo, hi, seed: itemSeed(it) };
+}
+
 // opts: { time:'day'|'night'|'dawn'|'dusk', W:192 }
 export function computeFrame(items, k, opts = {}) {
   const W = opts.W || 192;
@@ -380,20 +441,12 @@ export function computeFrame(items, k, opts = {}) {
     const anim = resolveAnim(it);
     const hang = it.isChild && it.rel === 'hang';
     const hasFaces = flips.has(it.id);
-    const seed = (it.raw && Number.isFinite(Number(it.raw.seed)) ? Number(it.raw.seed) : hashString(it.id)) | 0;
     // patrol range (relative to the home position), bounded to the support span
-    let lo = 0, hi = 0;
-    if (anim === 'patrol') {
-      if (it.isChild && it.parent) { lo = it.parent.xBox - it.xBox; hi = it.parent.xBox + it.parent.trimW - (it.xBox + it.trimW); }
-      else { const R = clamp(Math.round(it.trimW * 1.2), 8, 24); lo = Math.max(-R, 2 - it.xBox); hi = Math.min(R, W - 2 - (it.xBox + it.trimW)); }
-      const nb = patrolNeighbourBounds(it, items);
-      lo = Math.max(lo, nb.lo); hi = Math.min(hi, nb.hi);
-      if (hi < lo) { lo = 0; hi = 0; }
-    }
+    const { lo, hi, seed } = anim === 'patrol' ? patrolRange(it, items, W) : { lo: 0, hi: 0, seed: itemSeed(it) };
     // facing flip: a `faces` constraint pins the heading (patrol then marches in place); otherwise the return leg flips
     let flip = flips.get(it.id) || false;
     let plan = planMotion(anim, cachedBitmap(it, flip), k, { seed, pivot: hang ? 'top' : 'bottom', lo, hi, noTravel: hasFaces });
-    if (anim === 'patrol' && !hasFaces && plan.heading < 0) { flip = !flip; plan = planMotion(anim, cachedBitmap(it, flip), k, { seed, pivot: hang ? 'top' : 'bottom', lo, hi }); }
+    if (anim === 'patrol' && !hasFaces && plan.heading && plan.heading !== spriteFacing(it.sprite)) { flip = !flip; plan = planMotion(anim, cachedBitmap(it, flip), k, { seed, pivot: hang ? 'top' : 'bottom', lo, hi }); }
     const baseBmp = cachedBitmap(it, flip);
     let bmp = applyField(baseBmp, plan.disp, plan.padX);
     let extras = [];
@@ -439,7 +492,8 @@ export function seatFarObjects(items) {
 // ---------------------------------------------------------------------------------------------
 // weather particles (cheap, deterministic per seed + tick). Writes into an RGBA buffer with alpha blending.
 // ---------------------------------------------------------------------------------------------
-export function drawWeather(buf, W, H, weather, k, seed = 1) {
+// ox: camera shift of the particle layer (world-anchored rain / snow when the camera pans; 0 = screen-fixed as before)
+export function drawWeather(buf, W, H, weather, k, seed = 1, ox = 0) {
   const blend = (x, y, r, g, b, a) => {
     if (x < 0 || x >= W || y < 0 || y >= H) return;
     const i = (y * W + x) * 4, al = a / 255;
@@ -450,7 +504,7 @@ export function drawWeather(buf, W, H, weather, k, seed = 1) {
     for (let i = 0; i < n; i++) {
       const x0 = Math.floor(hash2(i, 1, seed) * (W + H)), y0 = Math.floor(hash2(i, 2, seed) * H);
       const y = (y0 + k * sp) % H;
-      const x = (x0 - Math.floor((k * sp) / 3) - Math.floor(y / 3)) % W;
+      const x = (x0 - Math.floor((k * sp) / 3) - Math.floor(y / 3) - ox) % W;
       const xx = ((x % W) + W) % W;
       blend(xx, y, 190, 210, 235, 150); blend(xx - 1, y + 1, 190, 210, 235, 110);
     }
@@ -458,7 +512,7 @@ export function drawWeather(buf, W, H, weather, k, seed = 1) {
     for (let i = 0; i < 48; i++) {
       const x0 = hash2(i, 1, seed) * W, y0 = hash2(i, 2, seed) * H, sp = 1 + (hash2(i, 3, seed) < 0.5 ? 0 : 1);
       const y = Math.floor(y0 + (k * sp) / 2) % H;
-      const x = Math.floor(x0 + Math.sin((k + i * 3) / 5) * 1.6 + W) % W;
+      const x = ox ? ((Math.floor(x0 + Math.sin((k + i * 3) / 5) * 1.6 + W) - ox) % W + W) % W : Math.floor(x0 + Math.sin((k + i * 3) / 5) * 1.6 + W) % W;
       blend(x, y, 245, 248, 255, 230);
     }
   }

@@ -1,0 +1,1500 @@
+{
+ "note": "Real outputs of animal-rigs motion/py/parse_story.py (via tools/serve.py --parser, POST /api/parse) for stories written for this test. Regenerate: node web/pixel-scene/test_parser_story.mjs --regen http://127.0.0.1:8773",
+ "parser": {
+  "spacy": "3.7.5",
+  "model": "core_web_sm-3.7.1",
+  "pyodide": "0.26.1",
+  "classifier": "verbclf (threshold 0.6)"
+ },
+ "stories": [
+  {
+   "name": "pronouns",
+   "text": "A fox sneaks up on a rabbit in the meadow. It freezes. The rabbit sees it and hops away. The fox chases her, but she escapes into a bush.",
+   "ir": {
+    "scenes": [
+     {
+      "place": "meadow",
+      "time": null,
+      "caption": null,
+      "cast": [
+       {
+        "id": "fox",
+        "species": "fox"
+       },
+       {
+        "id": "rabbit",
+        "species": "rabbit"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "fox"
+        ],
+        "do": "walk",
+        "s": 0,
+        "rel": "toward",
+        "target": [
+         "rabbit"
+        ]
+       },
+       {
+        "who": [
+         "fox"
+        ],
+        "do": "alert",
+        "s": 1
+       },
+       {
+        "who": [
+         "rabbit"
+        ],
+        "do": "alert",
+        "s": 2
+       },
+       {
+        "who": [
+         "rabbit"
+        ],
+        "do": "bound",
+        "s": 2,
+        "rel": "away",
+        "target": [
+         "fox"
+        ]
+       },
+       {
+        "who": [
+         "fox"
+        ],
+        "do": "gallop",
+        "s": 3,
+        "rel": "chase",
+        "target": [
+         "rabbit"
+        ]
+       },
+       {
+        "who": [
+         "fox"
+        ],
+        "do": "gallop",
+        "s": 3,
+        "rel": "away",
+        "target": [
+         "rabbit"
+        ],
+        "prop": {
+         "kind": "bush",
+         "rel": "behind"
+        }
+       }
+      ]
+     }
+    ],
+    "declined": [],
+    "trace": [],
+    "unknown": [],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "A fox sneaks up on a rabbit in the meadow.",
+      "beats": 1,
+      "animals": 2
+     },
+     {
+      "i": 1,
+      "text": "It freezes.",
+      "beats": 1,
+      "animals": 0
+     },
+     {
+      "i": 2,
+      "text": "The rabbit sees it and hops away.",
+      "beats": 2,
+      "animals": 1
+     },
+     {
+      "i": 3,
+      "text": "The fox chases her, but she escapes into a bush.",
+      "beats": 2,
+      "animals": 1
+     }
+    ],
+    "unseen": []
+   }
+  },
+  {
+   "name": "unknown_species",
+   "text": "A penguin waddles across the ice. A kangaroo hops next to a dog. The dog barks at the kangaroo and the penguin slides away.",
+   "ir": {
+    "scenes": [
+     {
+      "place": "snow",
+      "time": null,
+      "caption": null,
+      "cast": [
+       {
+        "id": "dog",
+        "species": "dog"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "dog"
+        ],
+        "do": "none",
+        "verb": "barks at the kangaroo",
+        "s": 2
+       }
+      ]
+     }
+    ],
+    "declined": [
+     "penguin"
+    ],
+    "trace": [
+     "'barks' has no quoted words; kept as presence"
+    ],
+    "unknown": [],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "A penguin waddles across the ice.",
+      "beats": 0,
+      "animals": 0
+     },
+     {
+      "i": 1,
+      "text": "A kangaroo hops next to a dog.",
+      "beats": 0,
+      "animals": 1
+     },
+     {
+      "i": 2,
+      "text": "The dog barks at the kangaroo and the penguin slides away.",
+      "beats": 1,
+      "animals": 1
+     }
+    ],
+    "unseen": [
+     {
+      "s": 0,
+      "word": "penguin",
+      "lemma": "penguin",
+      "dep": "nsubj"
+     },
+     {
+      "s": 2,
+      "word": "kangaroo",
+      "lemma": "kangaroo",
+      "dep": "pobj"
+     },
+     {
+      "s": 2,
+      "word": "penguin",
+      "lemma": "penguin",
+      "dep": "nsubj"
+     }
+    ]
+   }
+  },
+  {
+   "name": "dialogue",
+   "text": "A cat sits by the river. A dog walks up to the cat and says \"Hello there!\" The cat replies \"Go away, I am fishing.\" The dog thinks \"How rude.\" Then the dog leaves.",
+   "ir": {
+    "scenes": [
+     {
+      "place": null,
+      "time": null,
+      "caption": null,
+      "cast": [
+       {
+        "id": "cat",
+        "species": "cat"
+       },
+       {
+        "id": "dog",
+        "species": "dog"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "cat"
+        ],
+        "do": "sit",
+        "s": 0,
+        "prop": {
+         "kind": "pond",
+         "rel": "at"
+        }
+       },
+       {
+        "who": [
+         "dog"
+        ],
+        "do": "walk",
+        "s": 1,
+        "rel": "toward",
+        "target": [
+         "cat"
+        ]
+       },
+       {
+        "who": [
+         "dog"
+        ],
+        "do": "say",
+        "s": 1,
+        "text": "Hello there!"
+       },
+       {
+        "who": [
+         "cat"
+        ],
+        "do": "say",
+        "s": 2,
+        "text": "Go away, I am fishing."
+       },
+       {
+        "who": [
+         "dog"
+        ],
+        "do": "think",
+        "s": 3,
+        "text": "How rude."
+       },
+       {
+        "who": [
+         "dog"
+        ],
+        "do": "walk",
+        "s": 4,
+        "rel": "exit"
+       }
+      ]
+     }
+    ],
+    "declined": [],
+    "trace": [],
+    "unknown": [],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "A cat sits by the river.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 1,
+      "text": "A dog walks up to the cat and says zq0qz.",
+      "beats": 2,
+      "animals": 2
+     },
+     {
+      "i": 2,
+      "text": "The cat replies zq1qz.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 3,
+      "text": "The dog thinks zq2qz.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 4,
+      "text": "Then the dog leaves.",
+      "beats": 1,
+      "animals": 1
+     }
+    ],
+    "unseen": []
+   }
+  },
+  {
+   "name": "many_characters",
+   "text": "On the savanna, three zebras, two giraffes, an elephant, a rhino and a hippo graze. A lion and a leopard creep towards them. The zebras gallop away. The elephant trumpets and the lion runs off. The giraffes watch.",
+   "ir": {
+    "scenes": [
+     {
+      "place": "savanna",
+      "time": null,
+      "caption": null,
+      "cast": [
+       {
+        "id": "zebra",
+        "species": "zebra"
+       },
+       {
+        "id": "zebra2",
+        "species": "zebra"
+       },
+       {
+        "id": "zebra3",
+        "species": "zebra"
+       },
+       {
+        "id": "giraffe",
+        "species": "giraffe"
+       },
+       {
+        "id": "giraffe2",
+        "species": "giraffe"
+       },
+       {
+        "id": "elephant",
+        "species": "elephant"
+       },
+       {
+        "id": "rhino",
+        "species": "rhino"
+       },
+       {
+        "id": "hippo",
+        "species": "hippo"
+       },
+       {
+        "id": "lion",
+        "species": "lion"
+       },
+       {
+        "id": "leopard",
+        "species": "leopard"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "zebra",
+         "zebra2",
+         "zebra3",
+         "giraffe",
+         "giraffe2",
+         "elephant",
+         "rhino",
+         "hippo"
+        ],
+        "do": "graze",
+        "s": 0
+       },
+       {
+        "who": [
+         "lion",
+         "leopard"
+        ],
+        "do": "walk",
+        "s": 1,
+        "rel": "toward",
+        "target": [
+         "zebra",
+         "zebra2",
+         "zebra3",
+         "giraffe",
+         "giraffe2",
+         "elephant",
+         "rhino",
+         "hippo"
+        ]
+       },
+       {
+        "who": [
+         "zebra",
+         "zebra2",
+         "zebra3"
+        ],
+        "do": "gallop",
+        "s": 2,
+        "rel": "away",
+        "target": [
+         "lion",
+         "leopard"
+        ]
+       },
+       {
+        "who": [
+         "elephant"
+        ],
+        "do": "none",
+        "verb": "trumpets",
+        "s": 3
+       },
+       {
+        "who": [
+         "lion"
+        ],
+        "do": "gallop",
+        "s": 3,
+        "rel": "exit"
+       },
+       {
+        "who": [
+         "giraffe",
+         "giraffe2"
+        ],
+        "do": "alert",
+        "s": 4
+       }
+      ]
+     }
+    ],
+    "declined": [],
+    "trace": [
+     "classifier: 'trumpets' -> say",
+     "'trumpets' has no quoted words; kept as presence"
+    ],
+    "unknown": [],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "On the savanna, three zebras, two giraffes, an elephant, a rhino and a hippo graze.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 1,
+      "text": "A lion and a leopard creep towards them.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 2,
+      "text": "The zebras gallop away.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 3,
+      "text": "The elephant trumpets and the lion runs off.",
+      "beats": 2,
+      "animals": 2
+     },
+     {
+      "i": 4,
+      "text": "The giraffes watch.",
+      "beats": 1,
+      "animals": 1
+     }
+    ],
+    "classified": [
+     {
+      "phrase": "trumpets",
+      "do": "say",
+      "conf": 0.99,
+      "rel": "none",
+      "need": true
+     }
+    ],
+    "unseen": [
+     {
+      "s": 3,
+      "word": "trumpets",
+      "lemma": "trumpet",
+      "dep": "nsubj"
+     }
+    ]
+   }
+  },
+  {
+   "name": "multi_scene",
+   "text": "In the morning, a bear wakes up in the forest and walks to the river. Later, at dusk, the bear meets a wolf. The wolf howls. At night, both of them lie down and sleep.",
+   "ir": {
+    "scenes": [
+     {
+      "place": "forest",
+      "time": "day",
+      "caption": null,
+      "cast": [
+       {
+        "id": "bear",
+        "species": "bear"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "bear"
+        ],
+        "do": "stand",
+        "s": 0
+       },
+       {
+        "who": [
+         "bear"
+        ],
+        "do": "walk",
+        "s": 0,
+        "prop": {
+         "kind": "pond",
+         "rel": "at"
+        }
+       }
+      ]
+     },
+     {
+      "place": "forest",
+      "time": "dusk",
+      "caption": "Later",
+      "cast": [
+       {
+        "id": "bear",
+        "species": "bear"
+       },
+       {
+        "id": "wolf",
+        "species": "wolf"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "bear"
+        ],
+        "do": "none",
+        "verb": "meets at dusk it",
+        "s": 1,
+        "rel": "meet",
+        "target": [
+         "wolf"
+        ]
+       },
+       {
+        "who": [
+         "wolf"
+        ],
+        "do": "none",
+        "verb": "howls",
+        "s": 2
+       }
+      ]
+     }
+    ],
+    "declined": [],
+    "trace": [
+     "unknown verb 'meets' (meet) for bear \u2014 phrase 'meets at dusk it'",
+     "'howls' has no quoted words; kept as presence"
+    ],
+    "unknown": [
+     "meets at dusk it"
+    ],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "In the morning, a bear wakes up in the forest and walks to the river.",
+      "beats": 2,
+      "animals": 1
+     },
+     {
+      "i": 1,
+      "text": "Later, at dusk, the bear meets a wolf.",
+      "beats": 1,
+      "animals": 2
+     },
+     {
+      "i": 2,
+      "text": "The wolf howls.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 3,
+      "text": "At night, both of them lie down and sleep.",
+      "beats": 0,
+      "animals": 0
+     }
+    ],
+    "classified": [
+     {
+      "phrase": "meets at dusk it",
+      "do": "none",
+      "conf": 0.48,
+      "rel": "chase",
+      "need": true
+     }
+    ],
+    "unseen": []
+   }
+  },
+  {
+   "name": "unknown_verbs",
+   "text": "A horse prances around the field. A cow ponders the clouds. The pig wallows in the mud and the sheep yawns. A monkey juggles bananas.",
+   "ir": {
+    "scenes": [
+     {
+      "place": "meadow",
+      "time": null,
+      "caption": null,
+      "cast": [
+       {
+        "id": "horse",
+        "species": "horse"
+       },
+       {
+        "id": "cow",
+        "species": "cow"
+       },
+       {
+        "id": "pig",
+        "species": "pig"
+       },
+       {
+        "id": "sheep",
+        "species": "sheep"
+       },
+       {
+        "id": "monkey",
+        "species": "monkey"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "horse"
+        ],
+        "do": "trot",
+        "s": 0
+       },
+       {
+        "who": [
+         "cow"
+        ],
+        "do": "none",
+        "verb": "ponders the clouds",
+        "s": 1
+       },
+       {
+        "who": [
+         "pig"
+        ],
+        "do": "none",
+        "verb": "wallows in the mud",
+        "s": 2
+       },
+       {
+        "who": [
+         "sheep"
+        ],
+        "do": "none",
+        "verb": "yawns",
+        "s": 2
+       },
+       {
+        "who": [
+         "monkey"
+        ],
+        "do": "none",
+        "verb": "juggles bananas",
+        "s": 3
+       }
+      ]
+     }
+    ],
+    "declined": [],
+    "trace": [
+     "classifier: 'prances around the field' -> trot toward",
+     "'ponders' has no quoted words; kept as presence",
+     "classifier: 'wallows in the mud' -> say",
+     "'wallows' has no quoted words; kept as presence",
+     "'yawns' is not something the rig can show; kept as presence",
+     "unknown verb 'juggles' (juggle) for monkey \u2014 phrase 'juggles bananas'"
+    ],
+    "unknown": [
+     "juggles bananas"
+    ],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "A horse prances around the field.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 1,
+      "text": "A cow ponders the clouds.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 2,
+      "text": "The pig wallows in the mud and the sheep yawns.",
+      "beats": 2,
+      "animals": 2
+     },
+     {
+      "i": 3,
+      "text": "A monkey juggles bananas.",
+      "beats": 1,
+      "animals": 1
+     }
+    ],
+    "classified": [
+     {
+      "phrase": "prances around the field",
+      "do": "trot",
+      "conf": 0.99,
+      "rel": "none",
+      "need": false
+     },
+     {
+      "phrase": "wallows in the mud",
+      "do": "say",
+      "conf": 0.96,
+      "rel": "none",
+      "need": true
+     },
+     {
+      "phrase": "yawns",
+      "do": "none",
+      "conf": 0.97,
+      "rel": "at",
+      "need": true
+     },
+     {
+      "phrase": "juggles bananas",
+      "do": "graze",
+      "conf": 0.5,
+      "rel": "none",
+      "need": false
+     }
+    ],
+    "unseen": [
+     {
+      "s": 1,
+      "word": "clouds",
+      "lemma": "cloud",
+      "dep": "dobj"
+     },
+     {
+      "s": 2,
+      "word": "mud",
+      "lemma": "mud",
+      "dep": "pobj"
+     },
+     {
+      "s": 3,
+      "word": "juggles",
+      "lemma": "juggle",
+      "dep": "compound"
+     },
+     {
+      "s": 3,
+      "word": "bananas",
+      "lemma": "banana",
+      "dep": "ROOT"
+     }
+    ]
+   }
+  },
+  {
+   "name": "no_animals",
+   "text": "It was a dark and stormy night. The wind howled through the trees and nobody was there.",
+   "ir": {
+    "scenes": [],
+    "declined": [
+     "tree",
+     "wind"
+    ],
+    "trace": [],
+    "unknown": [],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "It was a dark and stormy night.",
+      "beats": 0,
+      "animals": 0
+     },
+     {
+      "i": 1,
+      "text": "The wind howled through the trees and nobody was there.",
+      "beats": 0,
+      "animals": 0
+     }
+    ],
+    "unseen": [
+     {
+      "s": 1,
+      "word": "wind",
+      "lemma": "wind",
+      "dep": "nsubj"
+     }
+    ]
+   }
+  },
+  {
+   "name": "long_story",
+   "text": "A puppy plays in the park. A kitten watches him from a tree. The puppy runs towards the tree and barks. The kitten jumps down and runs away. The puppy follows her. Then a squirrel appears. The puppy stops and stares at it. The squirrel climbs the tree. Meanwhile the kitten sits on a bench. Later that evening the puppy walks home with the kitten. A mouse peeks out of a hole. The kitten crouches. The mouse scurries away. Finally they all sleep.",
+   "ir": {
+    "scenes": [
+     {
+      "place": "meadow",
+      "time": null,
+      "caption": null,
+      "cast": [
+       {
+        "id": "dog",
+        "species": "dog"
+       },
+       {
+        "id": "cat",
+        "species": "cat"
+       },
+       {
+        "id": "squirrel",
+        "species": "squirrel"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "dog"
+        ],
+        "do": "bow",
+        "s": 0
+       },
+       {
+        "who": [
+         "cat"
+        ],
+        "do": "alert",
+        "s": 1,
+        "prop": {
+         "kind": "tree",
+         "rel": "at"
+        }
+       },
+       {
+        "who": [
+         "dog"
+        ],
+        "do": "gallop",
+        "s": 2,
+        "prop": {
+         "kind": "tree",
+         "rel": "at"
+        }
+       },
+       {
+        "who": [
+         "cat"
+        ],
+        "do": "jump",
+        "s": 3
+       },
+       {
+        "who": [
+         "cat"
+        ],
+        "do": "gallop",
+        "s": 3,
+        "rel": "away",
+        "target": [
+         "dog"
+        ]
+       },
+       {
+        "who": [
+         "dog"
+        ],
+        "do": "walk",
+        "s": 4,
+        "rel": "follow",
+        "target": [
+         "cat"
+        ]
+       },
+       {
+        "who": [
+         "squirrel"
+        ],
+        "do": "stand",
+        "s": 5
+       },
+       {
+        "who": [
+         "dog"
+        ],
+        "do": "stand",
+        "s": 6
+       },
+       {
+        "who": [
+         "dog"
+        ],
+        "do": "alert",
+        "s": 6
+       },
+       {
+        "who": [
+         "squirrel"
+        ],
+        "do": "rear",
+        "s": 7,
+        "prop": {
+         "kind": "tree",
+         "rel": "on"
+        }
+       }
+      ]
+     },
+     {
+      "place": "meadow",
+      "time": null,
+      "caption": "Meanwhile",
+      "cast": [
+       {
+        "id": "cat",
+        "species": "cat"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "cat"
+        ],
+        "do": "sit",
+        "s": 8
+       }
+      ]
+     },
+     {
+      "place": "meadow",
+      "time": "dusk",
+      "caption": "Later that evening",
+      "cast": [
+       {
+        "id": "dog",
+        "species": "dog"
+       },
+       {
+        "id": "cat",
+        "species": "cat"
+       },
+       {
+        "id": "mouse",
+        "species": "mouse"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "dog",
+         "cat"
+        ],
+        "do": "walk",
+        "s": 9,
+        "dest": "home"
+       },
+       {
+        "who": [
+         "mouse"
+        ],
+        "do": "alert",
+        "s": 10
+       },
+       {
+        "who": [
+         "cat"
+        ],
+        "do": "crouch",
+        "s": 11
+       },
+       {
+        "who": [
+         "mouse"
+        ],
+        "do": "gallop",
+        "s": 12,
+        "rel": "away",
+        "target": [
+         "cat"
+        ]
+       },
+       {
+        "who": [
+         "dog",
+         "cat"
+        ],
+        "do": "lie",
+        "s": 13
+       }
+      ]
+     }
+    ],
+    "declined": [],
+    "trace": [],
+    "unknown": [],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "A puppy plays in the park.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 1,
+      "text": "A kitten watches him from a tree.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 2,
+      "text": "The puppy runs towards the tree and barks.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 3,
+      "text": "The kitten jumps down and runs away.",
+      "beats": 2,
+      "animals": 1
+     },
+     {
+      "i": 4,
+      "text": "The puppy follows her.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 5,
+      "text": "Then a squirrel appears.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 6,
+      "text": "The puppy stops and stares at it.",
+      "beats": 2,
+      "animals": 1
+     },
+     {
+      "i": 7,
+      "text": "The squirrel climbs the tree.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 8,
+      "text": "Meanwhile the kitten sits on a bench.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 9,
+      "text": "Later that evening the puppy walks home with the kitten.",
+      "beats": 1,
+      "animals": 2
+     },
+     {
+      "i": 10,
+      "text": "A mouse peeks out of a hole.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 11,
+      "text": "The kitten crouches.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 12,
+      "text": "The mouse scurries away.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 13,
+      "text": "Finally they all sleep.",
+      "beats": 1,
+      "animals": 0
+     }
+    ],
+    "unseen": [
+     {
+      "s": 8,
+      "word": "bench",
+      "lemma": "bench",
+      "dep": "pobj"
+     },
+     {
+      "s": 10,
+      "word": "hole",
+      "lemma": "hole",
+      "dep": "pobj"
+     }
+    ]
+   }
+  },
+  {
+   "name": "typos_and_plurals",
+   "text": "Two wolfs chase a deer through the snowy woods. The dear leaps over a log. The wolves stop and turn back.",
+   "ir": {
+    "scenes": [
+     {
+      "place": "snow",
+      "time": null,
+      "caption": null,
+      "cast": [
+       {
+        "id": "wolf",
+        "species": "wolf"
+       },
+       {
+        "id": "wolf2",
+        "species": "wolf"
+       },
+       {
+        "id": "deer",
+        "species": "deer"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "wolf",
+         "wolf2"
+        ],
+        "do": "gallop",
+        "s": 0,
+        "rel": "chase",
+        "target": [
+         "deer"
+        ],
+        "dest": "wood"
+       }
+      ]
+     }
+    ],
+    "declined": [
+     "log",
+     "wolf"
+    ],
+    "trace": [],
+    "unknown": [],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "Two wolfs chase a deer through the snowy woods.",
+      "beats": 1,
+      "animals": 2
+     },
+     {
+      "i": 1,
+      "text": "The dear leaps over a log.",
+      "beats": 0,
+      "animals": 0
+     },
+     {
+      "i": 2,
+      "text": "The wolves stop and turn back.",
+      "beats": 0,
+      "animals": 0
+     }
+    ],
+    "unseen": []
+   }
+  },
+  {
+   "name": "mixed_known_unknown",
+   "text": "A tiger and a dragon stand on a hill. The dragon flies over the tiger. The tiger roars \"Come down!\" A unicorn trots towards them and a cheetah sprints past.",
+   "ir": {
+    "scenes": [
+     {
+      "place": null,
+      "time": null,
+      "caption": null,
+      "cast": [
+       {
+        "id": "tiger",
+        "species": "tiger"
+       },
+       {
+        "id": "cheetah",
+        "species": "cheetah"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "tiger"
+        ],
+        "do": "say",
+        "s": 2,
+        "text": "Come down!"
+       }
+      ]
+     }
+    ],
+    "declined": [
+     "dragon",
+     "trot"
+    ],
+    "trace": [],
+    "unknown": [],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "A tiger and a dragon stand on a hill.",
+      "beats": 0,
+      "animals": 1
+     },
+     {
+      "i": 1,
+      "text": "The dragon flies over the tiger.",
+      "beats": 0,
+      "animals": 1
+     },
+     {
+      "i": 2,
+      "text": "The tiger roars zq0qz.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 3,
+      "text": "A unicorn trots towards them and a cheetah sprints past.",
+      "beats": 0,
+      "animals": 1
+     }
+    ],
+    "unseen": [
+     {
+      "s": 0,
+      "word": "dragon",
+      "lemma": "dragon",
+      "dep": "compound"
+     },
+     {
+      "s": 1,
+      "word": "dragon",
+      "lemma": "dragon",
+      "dep": "nsubj"
+     },
+     {
+      "s": 3,
+      "word": "unicorn",
+      "lemma": "unicorn",
+      "dep": "compound"
+     }
+    ]
+   }
+  },
+  {
+   "name": "enter_exit",
+   "text": "A deer drinks at the pond. A bear arrives. The deer runs off. The bear sits down. A raccoon comes over and the bear leaves.",
+   "ir": {
+    "scenes": [
+     {
+      "place": null,
+      "time": null,
+      "caption": null,
+      "cast": [
+       {
+        "id": "deer",
+        "species": "deer"
+       },
+       {
+        "id": "bear",
+        "species": "bear"
+       },
+       {
+        "id": "raccoon",
+        "species": "raccoon"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "deer"
+        ],
+        "do": "graze",
+        "s": 0,
+        "prop": {
+         "kind": "pond",
+         "rel": "at"
+        }
+       },
+       {
+        "who": [
+         "bear"
+        ],
+        "do": "stand",
+        "s": 1
+       },
+       {
+        "who": [
+         "deer"
+        ],
+        "do": "gallop",
+        "s": 2,
+        "rel": "exit"
+       },
+       {
+        "who": [
+         "bear"
+        ],
+        "do": "sit",
+        "s": 3
+       },
+       {
+        "who": [
+         "raccoon"
+        ],
+        "do": "walk",
+        "s": 4,
+        "rel": "toward",
+        "target": [
+         "bear"
+        ]
+       },
+       {
+        "who": [
+         "bear"
+        ],
+        "do": "walk",
+        "s": 4,
+        "rel": "exit"
+       }
+      ]
+     }
+    ],
+    "declined": [],
+    "trace": [],
+    "unknown": [],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "A deer drinks at the pond.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 1,
+      "text": "A bear arrives.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 2,
+      "text": "The deer runs off.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 3,
+      "text": "The bear sits down.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 4,
+      "text": "A raccoon comes over and the bear leaves.",
+      "beats": 2,
+      "animals": 2
+     }
+    ],
+    "unseen": []
+   }
+  },
+  {
+   "name": "caption_story",
+   "text": "Caption: \"Day one.\" A monkey sits under a tree. A panda walks to the monkey. Caption: \"Day two.\" The panda and the monkey walk away together.",
+   "ir": {
+    "scenes": [
+     {
+      "place": null,
+      "time": null,
+      "caption": "Day one.",
+      "cast": [
+       {
+        "id": "monkey",
+        "species": "monkey"
+       },
+       {
+        "id": "panda",
+        "species": "panda"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "monkey"
+        ],
+        "do": "sit",
+        "s": 0,
+        "prop": {
+         "kind": "tree",
+         "rel": "at"
+        }
+       },
+       {
+        "who": [
+         "panda"
+        ],
+        "do": "walk",
+        "s": 1,
+        "rel": "toward",
+        "target": [
+         "monkey"
+        ]
+       }
+      ]
+     },
+     {
+      "place": null,
+      "time": null,
+      "caption": "Day two.",
+      "cast": [
+       {
+        "id": "panda",
+        "species": "panda"
+       },
+       {
+        "id": "monkey",
+        "species": "monkey"
+       }
+      ],
+      "beats": [
+       {
+        "who": [
+         "panda",
+         "monkey"
+        ],
+        "do": "walk",
+        "s": 2,
+        "rel": "exit"
+       }
+      ]
+     }
+    ],
+    "declined": [],
+    "trace": [],
+    "unknown": [],
+    "sentences": [
+     {
+      "i": 0,
+      "text": "A monkey sits under a tree.",
+      "beats": 1,
+      "animals": 1
+     },
+     {
+      "i": 1,
+      "text": "A panda walks to the monkey.",
+      "beats": 1,
+      "animals": 2
+     },
+     {
+      "i": 2,
+      "text": "The panda and the monkey walk away together.",
+      "beats": 1,
+      "animals": 1
+     }
+    ],
+    "unseen": []
+   }
+  }
+ ]
+}

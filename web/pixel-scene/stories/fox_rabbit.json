@@ -1,0 +1,78 @@
+{
+  "title": "The fox and the rabbit",
+  "source": "animal-rigs motion/eval/narrations.json (dev set) item p5; IR from its expect block, positions added",
+  "text": "On a snowy field, a fox sneaks towards a rabbit. The rabbit hops away and the fox chases it.",
+  "sentences": [
+    "On a snowy field, a fox sneaks towards a rabbit.",
+    "The rabbit hops away and the fox chases it."
+  ],
+  "scenes": [
+    {
+      "place": "snow",
+      "time": "day",
+      "caption": null,
+      "cast": [
+        {
+          "id": "fox",
+          "species": "fox"
+        },
+        {
+          "id": "rabbit",
+          "species": "rabbit"
+        }
+      ],
+      "beats": [
+        {
+          "who": [
+            "fox"
+          ],
+          "do": "walk",
+          "rel": "toward",
+          "target": [
+            "rabbit"
+          ],
+          "s": 0,
+          "stop": 30
+        },
+        {
+          "who": [
+            "rabbit"
+          ],
+          "do": "bound",
+          "rel": "away",
+          "target": [
+            "fox"
+          ],
+          "s": 1
+        },
+        {
+          "who": [
+            "fox"
+          ],
+          "do": "gallop",
+          "rel": "chase",
+          "target": [
+            "rabbit"
+          ],
+          "s": 1
+        }
+      ],
+      "setup": {
+        "world": 3,
+        "cast": {
+          "fox": {
+            "x": 3.0,
+            "d": 6.5,
+            "face": "right",
+            "scale": 3
+          },
+          "rabbit": {
+            "x": 4.6,
+            "d": 5.2,
+            "face": "left"
+          }
+        }
+      }
+    }
+  ]
+}

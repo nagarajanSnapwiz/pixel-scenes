@@ -1,0 +1,127 @@
+{
+  "title": "The lion and the two deer (pounce)",
+  "source": "animal-rigs motion/eval/narrations.json (dev set) items p1 (graze / walk toward / jump at / turn / run away), with n1 (crouch before the pounce) and p6 (the deer look up) folded in",
+  "text": "Two deer are grazing in the savanna. A lion creeps towards them. The deer look up. The lion crouches and then pounces on them. The deer turn and run away.",
+  "sentences": [
+    "Two deer are grazing in the savanna.",
+    "A lion creeps towards them.",
+    "The deer look up.",
+    "The lion crouches and then pounces on them.",
+    "The deer turn and run away."
+  ],
+  "scenes": [
+    {
+      "place": "savanna",
+      "time": "day",
+      "caption": null,
+      "cast": [
+        {
+          "id": "deer",
+          "species": "deer"
+        },
+        {
+          "id": "deer2",
+          "species": "deer"
+        },
+        {
+          "id": "lion",
+          "species": "lion"
+        }
+      ],
+      "beats": [
+        {
+          "who": [
+            "deer",
+            "deer2"
+          ],
+          "do": "graze",
+          "s": 0,
+          "for": 2.5
+        },
+        {
+          "who": [
+            "lion"
+          ],
+          "do": "walk",
+          "rel": "toward",
+          "target": [
+            "deer",
+            "deer2"
+          ],
+          "s": 1,
+          "stop": 40
+        },
+        {
+          "who": [
+            "deer",
+            "deer2"
+          ],
+          "do": "alert",
+          "s": 2,
+          "for": 1.2
+        },
+        {
+          "who": [
+            "lion"
+          ],
+          "do": "crouch",
+          "s": 3,
+          "for": 1
+        },
+        {
+          "who": [
+            "lion"
+          ],
+          "do": "jump",
+          "rel": "at",
+          "target": [
+            "deer",
+            "deer2"
+          ],
+          "s": 3
+        },
+        {
+          "who": [
+            "deer",
+            "deer2"
+          ],
+          "do": "turn",
+          "s": 4
+        },
+        {
+          "who": [
+            "deer",
+            "deer2"
+          ],
+          "do": "gallop",
+          "rel": "away",
+          "target": [
+            "lion"
+          ],
+          "s": 4
+        }
+      ],
+      "setup": {
+        "world": 3,
+        "cast": {
+          "deer": {
+            "x": 5.0,
+            "d": 5.2,
+            "face": "left"
+          },
+          "deer2": {
+            "x": 5.7,
+            "d": 7.4,
+            "face": "left"
+          },
+          "lion": {
+            "x": 2.6,
+            "d": 6.4,
+            "off": true,
+            "side": "left"
+          }
+        }
+      }
+    }
+  ]
+}

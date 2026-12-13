@@ -9,3 +9,8 @@ web/pixel-scene/screens/
 training/runs/
 training/fast_v4/gen/
 training/fast_v4/node_modules/
+
+# LLM-generated datasets (171 MB, kept local)
+data/
+# animated captures: keep the PNG strips only
+docs/**/*.gif

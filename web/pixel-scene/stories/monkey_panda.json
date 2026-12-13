@@ -1,0 +1,18 @@
+{
+  "title": "The monkey and the panda (enter, say, leave together)",
+  "source": "animal-rigs motion/eval/narrations.json (dev set) item sh5; IR from its expect block ('came ... next to the monkey' -> walk toward the monkey)",
+  "text": "A monkey sat in the forest. A panda came and sat next to the monkey. The monkey said \"Let's go!\" and the monkey and the panda left together.",
+  "sentences": ["A monkey sat in the forest.", "A panda came and sat next to the monkey.", "The monkey said \"Let's go!\" and the monkey and the panda left together."],
+  "scenes": [{
+    "place": "forest", "time": "day", "caption": null,
+    "cast": [{ "id": "monkey", "species": "monkey" }, { "id": "panda", "species": "panda" }],
+    "beats": [
+      { "who": ["monkey"], "do": "sit", "s": 0, "for": 2 },
+      { "who": ["panda"], "do": "walk", "rel": "toward", "target": ["monkey"], "s": 1, "stop": 3 },
+      { "who": ["panda"], "do": "sit", "s": 1, "for": 1.5 },
+      { "who": ["monkey"], "do": "say", "rel": "to", "target": ["panda"], "text": "Let's go!", "s": 2 },
+      { "who": ["monkey", "panda"], "do": "walk", "rel": "exit", "s": 2, "dir": "left" }
+    ],
+    "setup": { "cast": { "monkey": { "x": 4.4, "d": 6.2, "face": "right" }, "panda": { "x": 5.6, "d": 6.0, "off": true, "side": "right" } } }
+  }]
+}

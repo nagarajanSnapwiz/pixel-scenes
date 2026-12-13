@@ -1,0 +1,95 @@
+## an astronaut walking in crystal mines
+setting: mine | time: day | weather: clear
+layer ground: mine
+obj astronaut: astronaut [small] ~patrol
+obj crystals: crystal x5 [tiny] ~none
+rel astronaut near crystals
+# rules (crystal)
+surround far: crystal rock
+surround ceiling: crystal cluster
+surround ground: crystal rock, crystal cluster
+surround fore: crystal cluster
+# plan {"ground":35,"far":15,"fore":3,"ceilBack":25,"ceilFront":8,"missing":0}
+
+## a robot in a mushroom cave
+setting: mushroom cave | time: day | weather: clear
+layer wall: mushroom wall
+layer floor: cave floor
+obj robot: robot [small] ~none
+rel robot in wall
+# rules (mushroom)
+surround far: red mushroom
+surround ceiling: hanging vine, cave rock
+surround ground: giant mushroom, glowing blue mushroom, purple mushroom
+surround fore: giant mushroom
+# plan {"ground":38,"far":6,"fore":3,"ceilBack":29,"ceilFront":8,"missing":0}
+
+## a knight walking through a dark forest
+setting: forest | time: night | weather: clear
+layer sky: dark sky
+layer far: tree ~spiky
+layer ground: dark ground
+obj knight: knight [small] ~patrol
+rel knight on ground
+# rules (forest)
+surround far: dark pine tree
+surround ground: dark pine tree, dark bush
+surround fore: dark bush
+# plan {"ground":25,"far":19,"fore":2,"ceilBack":0,"ceilFront":0,"missing":0}
+
+## a fox in a snowy pine forest
+setting: pine forest | time: day | weather: snow
+layer sky: sky
+layer far: pine tree ~spiky
+layer ground: snow
+obj fox: fox [small] ~breathe
+# rules (snow)
+surround far: snowy pine tree
+surround ground: snowy pine tree, snowy rock
+surround fore: snowy rock
+# plan {"ground":28,"far":13,"fore":2,"ceilBack":0,"ceilFront":0,"missing":0}
+
+## a camel in the desert at dusk
+setting: desert | time: dusk | weather: clear
+layer sky: orange sky
+layer far: sand dune ~rolling
+layer ground: sand
+obj camel: camel [medium] ~breathe
+# rules (desert)
+surround far: desert rock
+surround ground: desert rock, cactus
+surround fore: desert rock
+# plan {"ground":33,"far":12,"fore":2,"ceilBack":0,"ceilFront":0,"missing":0}
+
+## a cat in a cozy library room
+setting: library room | time: day | weather: clear
+layer wall: wall
+layer floor: floor
+obj cat: cat [tiny] ~breathe
+# rules (library)
+surround far: bookshelf
+surround ceiling: chandelier
+surround ground: stack of books, potted plant
+surround fore: bookshelf
+# plan {"ground":33,"far":10,"fore":3,"ceilBack":4,"ceilFront":0,"missing":0}
+
+## a diver swimming in a coral reef
+setting: coral reef | time: day | weather: clear
+layer water: water
+obj diver: diver [small] ~patrol
+obj coral: coral [medium] ~sway
+rel diver in coral
+# rules (reef)
+surround far: coral
+surround ground: coral, red coral, kelp
+surround fore: kelp
+# plan {"ground":32,"far":11,"fore":2,"ceilBack":0,"ceilFront":0,"missing":0}
+
+## story wolves
+rules (forest): {"far":["pine tree"],"ground":["pine tree","bush"],"fore":["bush"]}
+rules (forest): {"far":["pine tree"],"ground":["pine tree","bush"],"fore":["bush"]}
+# frames (scene:camX) 0:10 0:70 1:83
+
+## story fox_rabbit
+rules (snow): {"far":["snowy pine tree"],"ground":["snowy pine tree","snowy rock"],"fore":["snowy rock"]}
+# frames (scene:camX) 0:110 0:117 0:236

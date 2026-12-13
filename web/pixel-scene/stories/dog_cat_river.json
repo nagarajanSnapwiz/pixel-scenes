@@ -1,0 +1,18 @@
+{
+  "title": "The dog, the cat and the river (follow, exit)",
+  "source": "animal-rigs motion/eval/narrations.json (dev set) item sh3; IR from its expect block (prop pond -> walk toward the water's edge; 'went home' -> exit the other way)",
+  "text": "A dog walked to the river. A cat followed behind it. The dog drank. Then the dog ran off and the cat went home.",
+  "sentences": ["A dog walked to the river.", "A cat followed behind it.", "The dog drank.", "Then the dog ran off and the cat went home."],
+  "scenes": [{
+    "place": "river", "time": "day", "caption": null,
+    "cast": [{ "id": "dog", "species": "dog" }, { "id": "cat", "species": "cat" }],
+    "beats": [
+      { "who": ["dog"], "do": "walk", "s": 0, "dist": 110, "depth": 1.5, "dir": "right" },
+      { "who": ["cat"], "do": "walk", "rel": "follow", "target": ["dog"], "s": 1 },
+      { "who": ["dog"], "do": "graze", "s": 2, "for": 2.5 },
+      { "who": ["dog"], "do": "gallop", "rel": "exit", "s": 3, "dir": "right" },
+      { "who": ["cat"], "do": "walk", "rel": "exit", "s": 3, "sync": "with", "dir": "left" }
+    ],
+    "setup": { "cast": { "dog": { "x": 2.6, "d": 6.5, "face": "right" }, "cat": { "x": 1.4, "d": 7.5, "face": "right" } } }
+  }]
+}

@@ -92,6 +92,7 @@
 
 import { SHAPES, horizonTopRows } from './scene_horizon.js';
 import { gradeLayerColors, gradePalette, harmonizeBands } from './scene_aesthetics.js';
+import { isSurroundLine, parseSurroundLine, formatSurroundLines, resolveSurround } from './scene_surround.js';
 export { SHAPES };
 
 export const ROLES = ['sky', 'far', 'water', 'ground', 'wall', 'floor'];
@@ -138,7 +139,7 @@ function mulberry32(seed) {
 // 1. PARSER
 // =============================================================================================
 export function parseSceneGraph(text) {
-  const g = { setting: '', time: 'day', weather: 'clear', none: false, layers: [], objs: [], rels: [], errors: [] };
+  const g = { setting: '', time: 'day', weather: 'clear', none: false, layers: [], objs: [], rels: [], errors: [], surround: [] };
   const err = (n, line, reason) => g.errors.push({ line: n, text: line, reason });
   let raw = '';
   try { raw = String(text ?? ''); } catch { raw = ''; }
@@ -163,6 +164,13 @@ export function parseSceneGraph(text) {
           else if (key === 'time') { if (TIMES.has(val)) g.time = val; else if (val !== 'none') err(n, orig, `unknown time "${val}"`); }
           else if (key === 'weather') { if (WEATHERS.has(val)) g.weather = val; else if (val !== 'none') err(n, orig, `unknown weather "${val}"`); }
         }
+        return;
+      }
+      // optional `surround <role>: <caption>[, <caption>]{0,2}` (scene_surround.js); malformed / unknown-role / repeated-role lines are
+      // dropped silently (the surround is optional decoration, never an error)
+      if (isSurroundLine(line)) {
+        const sl = parseSurroundLine(line);
+        if (sl && !g.surround.some((x) => x.role === sl.role)) g.surround.push(sl);
         return;
       }
       let m;
@@ -391,7 +399,7 @@ export function repairSceneGraph(text, opts = {}) {
   }
 
   let setting = null, time = null, weather = null, headerSeen = false, sawNone = false;
-  const layersRaw = [], objsRaw = [], relsRaw = [], orderSeen = [];
+  const layersRaw = [], objsRaw = [], relsRaw = [], orderSeen = [], surroundRaw = [];
   for (const t of lines) {
     if (t === 'none') { sawNone = true; continue; }
     if (/^(setting|time|weather)\s*:/.test(t) || (t.includes('|') && /\b(setting|time|weather)\s*:/.test(t))) {
@@ -411,6 +419,13 @@ export function repairSceneGraph(text, opts = {}) {
     m = /^obj\s*([^\s:]*)\s*:\s*(.*)$/.exec(t);
     if (m) { objsRaw.push([m[1], m[2]]); orderSeen.push(1); continue; }
     if (/^rel\b/.test(t)) { relsRaw.push(repairSplit(t).slice(1)); orderSeen.push(2); continue; }
+    if (isSurroundLine(t)) {   // optional surround line: captions vocab-repaired, <= 3 of <= 4 words; malformed / unknown role / repeated role dropped
+      const sl = parseSurroundLine(t, vocab);
+      if (!sl) note('drop_line', `dropped malformed surround line '${t.slice(0, 40)}'`);
+      else if (surroundRaw.some((x) => x.role === sl.role)) note('drop_line', `dropped repeated surround ${sl.role} line`);
+      else surroundRaw.push(sl);
+      continue;
+    }
     note('drop_line', `dropped unrecognised line '${t.slice(0, 40)}'`);
   }
   const v4 = opts.spec != null ? isV4Spec(opts.spec) : lines.some((t) => /~[a-z]/.test(t) || /^rel\s+\S+\s+faces\s/.test(t));
@@ -592,6 +607,7 @@ export function repairSceneGraph(text, opts = {}) {
     out.push(`obj ${o.id}: ${o.words.join(' ')}${o.count ? ' x' + o.count : ''} [${o.size}]${tail}`);
   }
   for (const [a, r, b] of outRels) out.push(`rel ${a} ${r} ${b}`);
+  out.push(...formatSurroundLines(surroundRaw));   // optional surround lines: after the rels, roles in canonical order
   return { text: out.join('\n'), repairs };
 }
 
@@ -1575,6 +1591,8 @@ async function compileInner(graph, opts, notes) {
   const relations = rels.map((r) => ({ line: `rel ${r.subj} ${r.rel} ${r.target}`, status: r.status || 'dropped', why: r.why || '' }));
   if (graph.none && !graph.objs.length) note('info', 'planner said "none": nothing drawable; rendering the backdrop only');
   else if (!graph.objs.length) note('info', 'no objects in the scene graph');
+  // opts.surround: sprite-based surroundings (scene_surround.js) -- the scene's explicit `surround` lines, else the keyword rules
+  if (opts.surround) spec.surround = resolveSurround(graph, { vocab: opts.vocab, indoor });
   const meta = { setting: graph.setting, time, weather, indoor, horizon, roles: roleList.map((x) => x.role), v4: v4Mode, priors: !!priors };
   return { spec, notes, relations, meta };
 }

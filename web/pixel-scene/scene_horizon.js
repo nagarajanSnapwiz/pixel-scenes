@@ -155,20 +155,25 @@ export function horizonTopRows(kind, W, seed, y0, y1) {
 // ---------------------------------------------------------------------------------------------
 // raster
 // ---------------------------------------------------------------------------------------------
-// opts: { y0, y1, c0:[r,g,b], c1:[r,g,b], kind, seed, palette:[[r,g,b]...], time:'day'|'night'|'dawn'|'dusk', tick }
+// opts: { y0, y1, c0:[r,g,b], c1:[r,g,b], kind, seed, palette:[[r,g,b]...], time:'day'|'night'|'dawn'|'dusk', tick,
+//         worldW (width the outline is generated at, >= W; default W), ox (layer offset: buffer column x shows layer column x + ox) }
+// W is the buffer (view) width. All patterns (dither, snow, windows) are computed in layer columns, so a panning layer has no seams.
 export function drawHorizon(buf, W, H, opts) {
   const { y0, y1, kind, seed } = opts;
+  const GW = Math.max(W, (opts.worldW | 0) || W);
+  const ox = clamp(opts.ox | 0, 0, GW - W);
   const c0 = opts.c0, c1 = opts.c1;
   const pal = opts.palette || [];
   const time = opts.time || 'day';
   const tick = opts.tick | 0;
-  const top = horizonTopRows(kind, W, seed, y0, y1);
+  const top = horizonTopRows(kind, GW, seed, y0, y1);
   const k = SHAPES.includes(kind) ? kind : 'rolling';
   const room = Math.max(1, y1 - y0 - 1);
-  const gen = horizonHeights(k, W, seed, Math.min(KIND_MAX_H[k], room));
-  const hgt = (x) => y1 - top[clamp(x, 0, W - 1)];
+  const gen = horizonHeights(k, GW, seed, Math.min(KIND_MAX_H[k], room));
+  const hgt = (x) => y1 - top[clamp(x, 0, GW - 1)];
   const lit = rgb(mixc(c0, c1, 0.38)), mid = rgb(mixc(c0, c1, 0.18)), shade = rgb(mixc(c0, [0, 0, 0], 0.28)), body = rgb(c0);
-  const put = (x, y, c) => {
+  const put = (wx, y, c) => {   // wx: layer column
+    const x = wx - ox;
     if (x < 0 || x >= W || y < y0 || y >= y1 || y >= H) return;
     const i = (y * W + x) * 4;
     buf[i] = c[0]; buf[i + 1] = c[1]; buf[i + 2] = c[2]; buf[i + 3] = 255;
@@ -184,7 +189,7 @@ export function drawHorizon(buf, W, H, opts) {
     const pLit = night ? 0.16 : dusk ? 0.07 : 0;
     for (const b of gen.meta.buildings) {
       const bc = rgb(mixc(c0, c1, 0.04 * b.shade));
-      const x0 = Math.max(0, b.x0), x1 = Math.min(W, b.x1);
+      const x0 = Math.max(ox, b.x0), x1 = Math.min(ox + W, GW, b.x1);
       for (let x = x0; x < x1; x++) {
         const t = top[x];
         const spireX = b.spire ? b.x0 + ((b.x1 - b.x0) >> 1) : -999;
@@ -199,7 +204,7 @@ export function drawHorizon(buf, W, H, opts) {
       // windows: 1px on a 3px grid, lit ones at night (slow twinkle: a few toggle every 16 ticks)
       const wTop = y1 - b.h + 3;
       for (let wx = b.x0 + 2; wx < b.x1 - 2; wx += 3) for (let wy = wTop; wy < y1 - 2; wy += 3) {
-        if (wx < 0 || wx >= W || wy < top[wx]) continue;
+        if (wx < ox || wx >= ox + W || wx >= GW || wy < top[wx]) continue;
         const r = hash2(wx, wy, seed + 17);
         const flick = hash2(wx, wy, seed + 31) < 0.08 && (tick >> 4) % 2 === 1;
         if (pLit > 0 && r < pLit && !flick) put(wx, wy, lamp);
@@ -211,7 +216,7 @@ export function drawHorizon(buf, W, H, opts) {
 
   // snow line for jagged: top part of the tallest peaks
   const snowLine = gen.maxH * 0.72;
-  for (let x = 0; x < W; x++) {
+  for (let x = ox; x < ox + W; x++) {
     const hh = hgt(x), sl = hgt(x + 1) - hgt(x - 1);     // slope > 0: ridge rises to the right (left-facing, lit flank)
     const faceDepth = k === 'jagged' ? Math.max(3, Math.round(hh * 0.55)) : k === 'rolling' ? Math.min(8, Math.round(hh * 0.5)) : k === 'spiky' ? Math.min(7, Math.round(hh * 0.5)) : 1;
     for (let y = top[x]; y < y1; y++) {

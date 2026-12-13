@@ -1,0 +1,131 @@
+{
+  "title": "Dogs at play and a cat (bow, say, chase)",
+  "source": "animal-rigs motion/eval/narrations.json (dev set) items c1 (play = bow), s4 (bark at the cat: say to) and p2 (a dog chases a cat), joined into one scene",
+  "text": "Two dogs play in the park. A cat walks by. A dog barks at the cat: \"Come back!\" The dog chases the cat.",
+  "sentences": [
+    "Two dogs play in the park.",
+    "A cat walks by.",
+    "A dog barks at the cat: \"Come back!\"",
+    "The dog chases the cat."
+  ],
+  "scenes": [
+    {
+      "place": "park",
+      "time": "day",
+      "caption": null,
+      "cast": [
+        {
+          "id": "dog",
+          "species": "dog"
+        },
+        {
+          "id": "dog2",
+          "species": "dog"
+        },
+        {
+          "id": "cat",
+          "species": "cat"
+        }
+      ],
+      "beats": [
+        {
+          "who": [
+            "dog"
+          ],
+          "do": "bow",
+          "s": 0
+        },
+        {
+          "who": [
+            "dog2"
+          ],
+          "do": "jump",
+          "s": 0,
+          "sync": "with",
+          "dist": 0
+        },
+        {
+          "who": [
+            "dog2"
+          ],
+          "do": "bow",
+          "s": 0
+        },
+        {
+          "who": [
+            "dog"
+          ],
+          "do": "jump",
+          "s": 0,
+          "sync": "with",
+          "dist": 0
+        },
+        {
+          "who": [
+            "cat"
+          ],
+          "do": "walk",
+          "s": 1,
+          "dir": "left",
+          "dist": 150
+        },
+        {
+          "who": [
+            "dog"
+          ],
+          "do": "say",
+          "rel": "to",
+          "target": [
+            "cat"
+          ],
+          "text": "Come back!",
+          "s": 2
+        },
+        {
+          "who": [
+            "cat"
+          ],
+          "do": "gallop",
+          "rel": "away",
+          "target": [
+            "dog"
+          ],
+          "s": 3
+        },
+        {
+          "who": [
+            "dog"
+          ],
+          "do": "gallop",
+          "rel": "chase",
+          "target": [
+            "cat"
+          ],
+          "s": 3,
+          "sync": "with"
+        }
+      ],
+      "setup": {
+        "world": 3,
+        "cast": {
+          "dog": {
+            "x": 4.7,
+            "d": 6.6,
+            "face": "right"
+          },
+          "dog2": {
+            "x": 5.5,
+            "d": 6.9,
+            "face": "left"
+          },
+          "cat": {
+            "x": 6.4,
+            "d": 3.4,
+            "off": true,
+            "side": "right"
+          }
+        }
+      }
+    }
+  ]
+}

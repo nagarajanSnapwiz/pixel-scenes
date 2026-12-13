@@ -1,0 +1,113 @@
+{
+  "title": "Two wolves, dusk to night (two scenes, sit / lie, think)",
+  "source": "animal-rigs motion/eval/narrations.json (dev set) items m3 (a wolf walks through the forest at dusk; later that night ...) and c4 (one wolf sits while the other lies down: sync), plus a think line in the style of s3",
+  "text": "At dusk a wolf walks through the forest. Later that night, another wolf trots up to him. One wolf sits while the other lies down. The wolf thinks \"What a long day.\"",
+  "sentences": [
+    "At dusk a wolf walks through the forest.",
+    "Later that night, another wolf trots up to him.",
+    "One wolf sits while the other lies down.",
+    "The wolf thinks \"What a long day.\""
+  ],
+  "scenes": [
+    {
+      "place": "forest",
+      "time": "dusk",
+      "caption": null,
+      "cast": [
+        {
+          "id": "wolf",
+          "species": "wolf"
+        }
+      ],
+      "beats": [
+        {
+          "who": [
+            "wolf"
+          ],
+          "do": "walk",
+          "s": 0,
+          "dist": 110,
+          "dir": "right"
+        }
+      ],
+      "setup": {
+        "cast": {
+          "wolf": {
+            "x": 2.2,
+            "d": 6.4,
+            "face": "right"
+          }
+        }
+      }
+    },
+    {
+      "place": "forest",
+      "time": "night",
+      "caption": null,
+      "cast": [
+        {
+          "id": "wolf",
+          "species": "wolf"
+        },
+        {
+          "id": "wolf2",
+          "species": "wolf"
+        }
+      ],
+      "beats": [
+        {
+          "who": [
+            "wolf2"
+          ],
+          "do": "trot",
+          "rel": "toward",
+          "target": [
+            "wolf"
+          ],
+          "s": 1,
+          "stop": 5
+        },
+        {
+          "who": [
+            "wolf2"
+          ],
+          "do": "sit",
+          "s": 2,
+          "for": 2
+        },
+        {
+          "who": [
+            "wolf"
+          ],
+          "do": "lie",
+          "s": 2,
+          "sync": "with",
+          "for": 2
+        },
+        {
+          "who": [
+            "wolf"
+          ],
+          "do": "think",
+          "text": "What a long day.",
+          "s": 3
+        }
+      ],
+      "setup": {
+        "cast": {
+          "wolf": {
+            "x": 5.4,
+            "d": 6.8,
+            "face": "left"
+          },
+          "wolf2": {
+            "x": 3.0,
+            "d": 5.6,
+            "off": true,
+            "side": "left"
+          }
+        }
+      }
+    }
+  ]
+}
