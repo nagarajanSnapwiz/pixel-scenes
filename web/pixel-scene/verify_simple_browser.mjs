@@ -194,13 +194,18 @@ await (await card1.$('.bApply')).click(); await sleep(500);
 await page.screenshot({ path: shotPath('edit') });
 
 // drag a root object by real pointer events
-const pick = await page.evaluate(() => {
+const pickRoot = () => page.evaluate(() => {
   const s = window.__simple.scenes[0], cv = s.canvas, r = cv.getBoundingClientRect();
-  const it = s.sortedObjects.filter((o) => !o.isChild && o.trimW > 4).sort((a, b) => b.trimW * b.trimH - a.trimW * a.trimH)[0];
+  // the largest root that is fully in view under the (held) edit camera: a pan may have stopped anywhere when Edit was pressed
+  const inView = (o) => { const x = o.xBox - Math.round((s.camX || 0) * (o.parallax || 0)); return x >= 0 && x + o.trimW <= 192; };
+  const roots = s.sortedObjects.filter((o) => !o.isChild && o.trimW > 4).sort((a, b) => b.trimW * b.trimH - a.trimW * a.trimH);
+  const it = roots.find(inView) || roots[0];
   const kids = s.sortedObjects.filter((o) => o.isChild && o.parent && o.parent.id === it.id).map((o) => ({ id: o.id, xBox: o.xBox, yBox: o.yBox }));
   const k = r.width / 192;
-  return { id: it.id, xBox: it.xBox, yBox: it.yBox, kids, sx: r.left + (it.xBox + it.trimW / 2) * k, sy: r.top + (it.yBox + it.trimH * 0.6) * k, k };
+  const shift = Math.round((s.camX || 0) * (it.parallax || 0));   // drawn position under the camera (held still while editing)
+  return { id: it.id, xBox: it.xBox, yBox: it.yBox, kids, sx: r.left + (it.xBox - shift + it.trimW / 2) * k, sy: r.top + (it.yBox + it.trimH * 0.6) * k, k };
 });
+const pick = await pickRoot();
 await page.mouse.move(pick.sx, pick.sy);
 await page.mouse.down();
 const dx = Math.round(pick.k * 18), dy = Math.round(pick.k * 6);
@@ -222,7 +227,8 @@ await (await card1.$('.bReset')).click(); await sleep(1500);
 const rs = await page.evaluate(() => { const s = window.__simple.scenes[0]; return { raw: s.raw === s.genRaw, ov: s.overrides.size, ta: s.taEl.value === (s.repaired || s.raw), title: s.h2.textContent }; });
 check(rs.raw && rs.ov === 0 && rs.ta && !/edited/.test(rs.title), 'Reset returns to the generated plan');
 // make one more edit + drag, then Done keeps it
-await page.mouse.move(pick.sx, pick.sy); await page.mouse.down(); await page.mouse.move(pick.sx - dx, pick.sy, { steps: 4 }); await page.mouse.up(); await sleep(300);
+const pick2 = await pickRoot();   // Reset may bring back other objects (the edit changed a caption / count)
+await page.mouse.move(pick2.sx, pick2.sy); await page.mouse.down(); await page.mouse.move(pick2.sx - dx, pick2.sy, { steps: 4 }); await page.mouse.up(); await sleep(300);
 await (await card1.$('.bDone')).click(); await sleep(400);
 const dn = await page.evaluate(() => { const s = window.__simple.scenes[0]; return { closed: !document.getElementById('grid').classList.contains('has-exp') && !s.card.classList.contains('editing'), ov: s.overrides.size, title: s.h2.textContent, ticking: s.lastTick }; });
 check(dn.closed && dn.ov === 1 && /edited/.test(dn.title), 'Done closes edit mode and keeps the edit');

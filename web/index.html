@@ -1,1 +1,60 @@
-<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=pixel-scene/simple.html"><title>Pixel Scenes</title><a href="pixel-scene/simple.html">Pixel Scenes</a>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Scenes</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg: #14171f; --panel: #1d2230; --ink: #eef0f6; --muted: #9aa3b8; --line: #39425a; --accent: #ffd84a; --sky: #6b93ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 56px; }
+  canvas#title { display: block; width: 100%; max-width: 576px; image-rendering: pixelated; image-rendering: crisp-edges; margin: 0 0 10px; }
+  .tag { color: var(--muted); margin: 0 0 28px; font-size: 13px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 620px) { .cards { grid-template-columns: 1fr; } }
+  a.card { display: block; padding: 16px 16px 14px; color: var(--ink); text-decoration: none; background: var(--panel);
+    /* stepped "pixel" border: no radius, hard 4px shadow */
+    border: 4px solid var(--line); box-shadow: 4px 4px 0 0 #0b0d12; transition: transform .06s linear, box-shadow .06s linear; }
+  a.card:hover, a.card:focus-visible { border-color: var(--accent); outline: none; transform: translate(-2px, -2px); box-shadow: 6px 6px 0 0 #0b0d12; }
+  a.card:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 0 #0b0d12; }
+  a.card h2 { margin: 0 0 6px; font-size: 16px; color: var(--accent); letter-spacing: .02em; }
+  a.card p { margin: 0; font-size: 13px; color: var(--muted); }
+  a.card .go { display: inline-block; margin-top: 12px; font-size: 12px; color: var(--sky); }
+  footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
+  footer a { color: var(--sky); }
+</style>
+</head>
+<body>
+<main>
+  <canvas id="title" width="96" height="16" aria-label="Pixel Scenes" role="img"></canvas>
+  <p class="tag">Text in, animated pixel-art out. Two small models run entirely in your browser (WASM): a fine-tuned SmolLM2-135M planner and the mini-pixel-art sprite diffuser.</p>
+  <div class="cards">
+    <a class="card" href="pixel-scene/simple.html">
+      <h2>Scene from a prompt</h2>
+      <p>Describe a scene in one line. Up to four plans (v4 model), editable scene graphs, drag objects around, parallax camera.</p>
+      <span class="go">open &rarr;</span>
+    </a>
+    <a class="card" href="pixel-scene/story.html">
+      <h2>Story &rarr; animation (v5 model)</h2>
+      <p>Write a few sentences. The v5 model plans scenes and beats (who does what, to whom), then the story plays with subtitles.</p>
+      <span class="go">open &rarr;</span>
+    </a>
+  </div>
+  <footer>Each page downloads about 180 MB of models on the first visit (cached afterwards). <a href="https://github.com/nagarajanSnapwiz/pixel-scenes">Source on GitHub</a> · Apache-2.0</footer>
+</main>
+<script type="module">
+// the title in the scene renderer's own 3x5 pixel font, on a tiny canvas scaled up with crisp pixels
+import { drawText, textWidth } from "./pixel-scene/pixel_font.js";
+const c = document.getElementById("title"), text = "PIXEL SCENES", w = textWidth(text);
+c.width = w + 4; c.height = 9;
+const img = new ImageData(c.width, c.height), d = img.data;
+const ground = [[58, 76, 52], [82, 110, 62]];
+for (let x = 0; x < c.width; x++) { const k = ((x * 7) % 5 === 0) ? 1 : 0; const o = (8 * c.width + x) * 4; d.set([...ground[k], 255], o); }
+drawText(d, c.width, c.height, 2, 1, text, [255, 216, 74]);
+c.getContext("2d").putImageData(img, 0, 0);
+c.style.width = Math.min(576, c.width * 10) + "px";
+</script>
+</body>
+</html>

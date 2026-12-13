@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="coi-serviceworker.js"></script>  <!-- static hosts (GitHub Pages): adds COOP/COEP via a service worker so WASM threads work; no-op when the server sends them -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story → animation · Pixel Scenes</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="simple.css">
+<style>
+  .nav { margin: 0 0 10px; font-size: 13px; }
+  .nav a { color: var(--accent); }
+  .writer textarea { min-height: 7.5em; }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 12px; }
+  .examples .lbl { color: var(--muted); margin-right: 2px; }
+  .examples button { padding: 4px 10px; font-size: 12px; font-weight: 600; border-radius: 6px; color: var(--ink); background: var(--sec); }
+  .examples button:hover { outline: 1px solid var(--accent); }
+  .wbtns .engine[hidden] { display: none; }
+  .about { margin: 22px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-size: 13px; color: var(--muted); }
+  .about h2 { margin: 0 0 6px; font-size: 13px; color: var(--ink); }
+  .about ul { margin: 6px 0 0; padding-left: 18px; }
+  .about a { color: var(--accent); }
+  .about b { color: var(--ink); font-weight: 600; }
+</style>
+</head>
+<body data-mode="story">
+<main>
+  <p class="nav"><a href="../">Home</a> · <a href="simple.html">Scene from a prompt</a></p>
+  <h1>Story → animation</h1>
+  <p class="sub">Write a short story (2–7 sentences). A 135M-parameter language model running in your browser turns it into scenes and beats (who does what, to whom, in which sentence); every sprite is drawn by a small pixel-art diffusion model, then the story plays with subtitles.</p>
+  <div class="examples" id="examples"><span class="lbl">Try:</span></div>
+  <div class="writer" id="writer">
+    <textarea id="storyText" maxlength="4000" spellcheck="true" aria-label="Story text" placeholder="On a snowy field, a fox sneaks towards a rabbit. The rabbit hops away and the fox chases it."></textarea>
+    <div class="wbtns"><button id="storyGo" type="button">Play</button><button id="storyStop" type="button" class="sec" disabled>Stop</button><label class="hint engine" for="storyEngine" hidden>planned by</label><select id="storyEngine" class="engine" aria-label="Story planner" hidden><option value="v5">In-browser model (v5)</option><option value="parser">animal-rigs parser (server)</option></select><span class="hint" id="storyMsg">loading...</span><span class="count" id="storyCount"></span></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <section class="about">
+    <h2>About</h2>
+    The planner is <b>smollm2-scene-v5-fast</b>, SmolLM2-135M-Instruct fine-tuned to write scene graphs with beat lines (<a href="https://github.com/nagarajanSnapwiz/pixel-scenes/blob/main/training/SPEC_v5.md">SPEC v5</a>). It runs in the browser (int8 ONNX, WASM): 144 MB downloaded once, then cached. Sprites come from <a href="https://huggingface.co/AnticPan/mini-pixel-art">mini-pixel-art</a> (8.75M-parameter diffusion), also in the browser. No server, no API.
+    <ul>
+      <li>Accuracy: on 100 hand-checked open stories, (who, motion) F1 is about <b>0.66</b>, and 0.54 when the relation and target must also match (<a href="https://github.com/nagarajanSnapwiz/pixel-scenes/blob/main/training/RESULTS_v5.md">RESULTS_v5.md</a>). The panel under the picture shows what it understood, sentence by sentence.</li>
+      <li>Known limits: relations and targets are often wrong or missing; simultaneous actions ("while ...") are mostly played one after another; about a third of raw outputs need a lenient repair; very short stories with no place can come back as a still scene. English only.</li>
+      <li>Sprites are limited to what the pixel-art model can draw, so some characters are shown as something close ("drawn as ..." in the panel).</li>
+    </ul>
+  </section>
+</main>
+
+<div id="overlay">
+  <div class="ovbox">
+    <h2>Loading models</h2>
+    <p>The pixel-art diffuser and the story planner download and start in parallel (separate workers). Both are cached by the browser after the first visit.</p>
+    <div class="bar"><i id="ovBar"></i></div>
+    <div class="total"><span id="ovPct">0%</span><span id="ovMb">0.0 / 0.0 MB</span></div>
+    <div class="model" id="mPlan"><div class="row"><span>Planner: SmolLM2 scene-graph v5 (int8, WASM)</span><span class="mb"></span></div><div class="st" style="font-size:12px;color:var(--muted)">connecting</div><div class="bar small"><i></i></div></div>
+    <div class="model" id="mDiff"><div class="row"><span>Diffuser: mini-pixel-art l-p1 (8.75M, highest quality)</span><span class="mb"></span></div><div class="st" style="font-size:12px;color:var(--muted)">connecting</div><div class="bar small"><i></i></div></div>
+    <div id="ovErr"></div>
+  </div>
+</div>
+
+<script type="module" src="./simple_app.js"></script>
+<script type="module">
+// example stories: a click fills the box and plays it (the same path as typing + Play)
+const EXAMPLES = [
+  ["Children's book", "Once upon a time, a little brown bear lived at the edge of a sunny meadow. One morning she found a red ball lying in the grass. She rolled the ball toward her friend the rabbit. The rabbit hopped after it and pushed it back to the bear. They played together until the sun went down."],
+  ["Dialogue", "In the garden, a cat sat beside a small pond. A frog jumped onto a lily pad. \"Good morning!\" said the frog. \"Do you want to play?\" asked the cat. The frog laughed and swam away."],
+  ["Robot and astronaut", "On the surface of the moon, an astronaut stepped out of her rocket. A small robot rolled down the ramp behind her. The robot picked up a shiny rock and gave it to the astronaut. The astronaut waved at the earth in the dark sky. Then they both walked back to the rocket."],
+  ["Otter and heron", "By a quiet river, an otter floated on its back. A heron stood still in the shallow water. Suddenly a fish jumped out of the river. The heron chased the fish, but the otter caught it first. The otter swam to the bank and ate the fish."],
+  ["Fox in the snow", "On a snowy hill, a fox crept toward a sleeping rabbit. The rabbit woke up and ran into the forest. The fox followed it between the pine trees. An owl watched them from a high branch. At last the rabbit hid in a hollow log and the fox gave up."],
+  ["Two scenes: farm", "In a busy farmyard, a pig rolled in the mud while a hen pecked at the corn. A dog barked at the hen and chased her around the barn. The farmer came out and called the dog. Later that night, the dog slept by the fire in the farmhouse kitchen. A cat crept across the table. The cat knocked a cup onto the floor. The dog woke up and barked at the cat."]
+];
+const box = document.getElementById("examples"), ta = document.getElementById("storyText"), go = document.getElementById("storyGo");
+for (const [label, text] of EXAMPLES) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = label; b.title = text;
+  b.onclick = () => { ta.value = text; ta.dispatchEvent(new Event("input")); if (!go.disabled) go.click(); };
+  box.appendChild(b);
+}
+if (!ta.value) ta.value = EXAMPLES[0][1];
+</script>
+</body>
+</html>
