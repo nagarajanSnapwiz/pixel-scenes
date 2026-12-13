@@ -2,7 +2,7 @@
 // onnxruntime-web 1.23.x directly (not through transformers.js), chunked 8-bit graphs dequantised to fp32 once at load (session.disable_quant_qdq=1),
 // last-position + token-subset logits, cached system-prefix KV.  Tokenizer / chat template still come from transformers.js 3.4.
 //   in : {type:'init', base, modelId, threads [, ortUrl, transformersUrl]}   out: {type:'progress',...} ... {type:'ready', backend, loadMs, dtype} | {type:'error'}
-//   in : {type:'generate', prompt, rows, maxNewTokens [, reqId]}              out: 'gen' / 'row' / 'done' exactly as simple_planner_worker.js ('done' also has prefixLen);
+//   in : {type:'generate', prompt, rows, maxNewTokens [, forceBeat, reqId]}           out: 'gen' / 'row' / 'done' exactly as simple_planner_worker.js ('done' also has prefixLen);
 //                                                                             every message echoes reqId. Generates run one at a time (queued).
 //   in : {type:'abort' [, reqId]}                                             stops the running generate (reqId given: only that one) after its current step:
 //                                                                             it ends with 'done' {aborted:true}
@@ -42,7 +42,7 @@ async function init({ base, modelId, threads, ortUrl, transformersUrl, lowMem })
 
 let current = null, queue = Promise.resolve();
 const abortedIds = new Set();   // reqIds aborted before their (queued) generate started
-async function generate({ prompt, rows, maxNewTokens, reqId = null }) {
+async function generate({ prompt, rows, maxNewTokens, forceBeat = false, reqId = null }) {
   const job = { reqId, aborted: reqId != null && abortedIds.delete(reqId) };
   const send = (m) => self.postMessage({ ...m, reqId });
   current = job;
@@ -52,7 +52,7 @@ async function generate({ prompt, rows, maxNewTokens, reqId = null }) {
     let lastStep = 0;
     send({ type: "gen", steps: 0, max, tokens: rows.map(() => 0), done: rows.map(() => false), texts: rows.map(() => "") });
     const r = await generateBatchFast({
-      planner, messages, rows, maxNewTokens: max,
+      planner, messages, rows, maxNewTokens: max, forceBeat,
       onStep: (steps, pieces, tokens, done) => {
         const t = performance.now();
         if (t - lastStep < 100 && !done.every(Boolean)) return;
@@ -62,7 +62,7 @@ async function generate({ prompt, rows, maxNewTokens, reqId = null }) {
       onRow: (row, text, done) => send({ type: "row", row, text, done, ms: Math.round(performance.now() - t0) }),
       shouldStop: () => job.aborted
     });
-    send({ type: "done", texts: r.texts, nTokens: r.nTokens, steps: r.steps, msPrefill: Math.round(r.msPrefill), msDecode: Math.round(r.msDecode), ms: Math.round(performance.now() - t0), prefixLen: r.prefixLen, aborted: job.aborted });
+    send({ type: "done", texts: r.texts, nTokens: r.nTokens, steps: r.steps, msPrefill: Math.round(r.msPrefill), msDecode: Math.round(r.msDecode), ms: Math.round(performance.now() - t0), prefixLen: r.prefixLen, forcedBeat: r.forcedBeat, aborted: job.aborted });
   } finally { current = null; }
 }
 

@@ -96,7 +96,10 @@ export class FastPlanner {
  * Same contract as simple_gen.generateBatch.  o: { planner:FastPlanner, messages, rows, maxNewTokens, eosIds, onRow, onStep }  (messages[1].content = the user prompt; system comes from the planner)
  * @returns {Promise<{texts, nTokens, steps, msPrefill, msDecode, prefixLen}>}
  */
-export async function generateBatchFast({ planner, messages, rows, maxNewTokens = 300, eosIds = [0, 2], onRow = null, onStep = null, shouldStop = null }) {
+// forceBeat (v5 stories): a row that is about to end with no "beat " line yet gets "\nbeat" fed in instead of its end token, once, and goes on.
+// The v5 model has no story/scene marker in its input, so a short story with a vague place can come out as a still scene (setting + objs,
+// no beats); the checkpoint then writes the story's beats when the first word is given (training/RESULTS_v5.md, "forced beat").
+export async function generateBatchFast({ planner, messages, rows, maxNewTokens = 300, eosIds = [0, 2], onRow = null, onStep = null, shouldStop = null, forceBeat = false }) {
   const B = rows.length, eos = new Set(eosIds), tokenizer = planner.tokenizer, vmap = planner.vmap;
   const user = messages.find((m) => m.role === "user").content;
   const prompt = planner.chatIds(user);
@@ -105,6 +108,8 @@ export async function generateBatchFast({ planner, messages, rows, maxNewTokens 
   const rngs = rows.map((r) => (r.greedy ? null : mulberry32(r.seed ?? 1)));
   const ids = rows.map(() => []), pieces = rows.map(() => ""), done = rows.map(() => false), pieceCache = new Map();
   const pieceOf = (t) => { let s = pieceCache.get(t); if (s === undefined) { s = tokenizer.decode([t], { skip_special_tokens: true }); pieceCache.set(t, s); } return s; };
+  const forced = rows.map(() => []), forcedOnce = rows.map(() => false);
+  const forceIds = (text) => Array.from(tokenizer.encode(text.endsWith("\n") ? "beat" : "\nbeat", { add_special_tokens: false }));
   const t0 = performance.now();
   const rest = prompt.slice(PL), flat0 = []; for (let b = 0; b < B; b++) flat0.push(...rest);
   let { logits, past } = await planner.step(flat0, B, rest.length, PL, PL ? planner.tilePast(B) : planner.emptyPast(B));
@@ -120,7 +125,9 @@ export async function generateBatchFast({ planner, messages, rows, maxNewTokens 
     const next = new Array(B);
     for (let b = 0; b < B; b++) {
       if (done[b]) { next[b] = [...eos][0]; continue; }
-      const t = pick(b, logits); next[b] = t;
+      let t = forced[b].length ? forced[b].shift() : pick(b, logits);
+      if (eos.has(t) && forceBeat && !forcedOnce[b] && !/(^|\n)beat /.test(pieces[b])) { forcedOnce[b] = true; forced[b] = forceIds(pieces[b]); t = forced[b].shift(); }
+      next[b] = t;
       if (eos.has(t)) { done[b] = true; if (onRow) onRow(b, pieces[b], true); continue; }
       ids[b].push(t); const p = pieceOf(t); pieces[b] += p;
       if (p.includes("\n") && onRow) onRow(b, pieces[b], false);
@@ -132,5 +139,5 @@ export async function generateBatchFast({ planner, messages, rows, maxNewTokens 
   }
   for (let b = 0; b < B; b++) if (!done[b]) { done[b] = true; if (onRow) onRow(b, pieces[b], true); }
   const texts = ids.map((r) => tokenizer.decode(r, { skip_special_tokens: true }).trim());
-  return { texts, nTokens: ids.map((r) => r.length), steps, msPrefill, msDecode: performance.now() - t1, prefixLen: PL };
+  return { texts, nTokens: ids.map((r) => r.length), steps, msPrefill, msDecode: performance.now() - t1, prefixLen: PL, forcedBeat: forcedOnce.slice() };
 }

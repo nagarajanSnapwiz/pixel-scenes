@@ -1021,7 +1021,7 @@ async function playV5Text(text, storyText = "", { title = null, source = "v5 sce
 // them) and applies the lenient v5 repair (scene_v5.js: undeclared / self ids, sN clamp, <= 12 beats a scene, surround duplicates, OOV).
 const v5Run = { busy: false, msg: null, err: false, stats: [] };
 const plannedTxt = (p) => `in-browser v5, ${p.tokens} tokens in ${(p.planMs / 1000).toFixed(1)} s (prefill ${p.msPrefill} ms, ${p.msPerTok.toFixed(1)} ms/token = ${Math.round(1000 / p.msPerTok)} tok/s` +
-  `${p.loadMs ? `; model load ${(p.loadMs / 1000).toFixed(1)} s` : ""}${p.aborted ? "; ABORTED" : p.hitMax ? `; hit max_new ${V5_PLANNER.maxNewStory}` : ""})`;
+  `${p.loadMs ? `; model load ${(p.loadMs / 1000).toFixed(1)} s` : ""}${p.forcedBeat ? "; it stopped without beats, so a beat line was started for it" : ""}${p.aborted ? "; ABORTED" : p.hitMax ? `; hit max_new ${V5_PLANNER.maxNewStory}` : ""})`;
 function parserFallbackEl(text) {
   const box = document.createElement("span");
   const ok = parserState.state === "ready";
@@ -1091,7 +1091,7 @@ async function playTextV5(text) {
       say(`<b>Planning with the in-browser model (v5): ${tokens} tokens${rate ? ` · ${rate.toFixed(0)} tok/s` : ""}</b>${sprTxt()}`, `planning: ${tokens} tokens${rate ? `, ${rate.toFixed(0)} tok/s` : ""}...`);
     };
     const done = await new Promise((resolve, reject) => {
-      plannerRequest({ prompt: P.user, rows: [{ greedy: true }], maxNewTokens: V5_PLANNER.maxNewStory }, (m) => {
+      plannerRequest({ prompt: P.user, rows: [{ greedy: true }], maxNewTokens: V5_PLANNER.maxNewStory, forceBeat: P.kind === "story" }, (m) => {
         if (my !== storySeq) { resolve(null); return; }
         if (m.type === "gen") { progress(m.tokens[0] || 0); if (m.texts[0]) { ui.preEl.textContent = m.texts[0]; v5Prefetch(m.texts[0], false, st); } }
         else if (m.type === "row") v5Prefetch(m.text, !!m.done, st);
@@ -1102,7 +1102,7 @@ async function playTextV5(text) {
     if (!done || my !== storySeq) { finish(); return null; }
     const steps = done.steps || 0;
     const planned = { t0: st.t0, text, sentences: sentences.length, kind: st.kind, loadMs: st.loadMs, tokens: done.nTokens[0], steps, msPrefill: done.msPrefill, msDecode: done.msDecode,
-      msPerTok: done.msDecode / Math.max(1, steps - 1), planMs: done.ms, wallMs: Math.round(now() - st.t0), prefixLen: done.prefixLen, aborted: !!done.aborted, hitMax: done.nTokens[0] >= V5_PLANNER.maxNewStory,
+      msPerTok: done.msDecode / Math.max(1, steps - 1), planMs: done.ms, wallMs: Math.round(now() - st.t0), prefixLen: done.prefixLen, aborted: !!done.aborted, forcedBeat: !!(done.forcedBeat && done.forcedBeat[0]), hitMax: done.nTokens[0] >= V5_PLANNER.maxNewStory,
       firstQueueMs: st.firstQueueMs, queuedWhilePlanning: st.queued.size, readyWhenPlanned: [...st.queued].filter((k) => sprites.has(k)).length, raw: done.texts[0] };
     v5Run.stats.push(planned);
     v5Run.busy = false;
