@@ -115,17 +115,18 @@ async function runBatch(items, maxSteps) {
 async function pump() {
   if (pumping) return;
   pumping = true;
+  let items = [];
   try {
     while (pending.length) {
-      const items = pending.splice(0, MAX_BATCH);
+      items = pending.splice(0, MAX_BATCH);
       const t0 = performance.now();
       const res = await runBatch(items);
       const ms = Math.round(performance.now() - t0);
       for (const r of res) self.postMessage({ type: "sprite", key: r.key, rgba: r.rgba.buffer, oov: r.oov, batch: items.length, msBatch: ms }, [r.rgba.buffer]);
     }
     self.postMessage({ type: "idle" });
-  } catch (err) {
-    self.postMessage({ type: "error", message: err && err.message ? err.message : String(err) });
+  } catch (err) {   // keys: the captions of the failed batch, so the page can stop waiting for them (and retry later)
+    self.postMessage({ type: "error", message: err && err.message ? err.message : String(err), keys: items.map((it) => it.key).filter(Boolean) });
   } finally { pumping = false; }
 }
 

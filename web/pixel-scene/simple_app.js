@@ -362,7 +362,9 @@ function onDiffuserMsg(e) {
     paintProgress();
     maybeFinish();
   } else if (m.type === "error") {
+    for (const k of m.keys || []) inflight.delete(k);   // (so a later request asks again)
     setHTML("summary", `<b style="color:var(--err)">diffuser error: ${esc(m.message)}</b>`);
+    failSpriteWaiters("the sprite model failed: " + m.message);
   }
 }
 
@@ -627,9 +629,12 @@ let story = null, storySeq = 0;
 let diffuserReadyResolve;
 const diffuserReady = new Promise((r) => { diffuserReadyResolve = r; });
 const spriteWaiters = new Set();
+// a story waits for its sprites; a diffuser error (or a worker crash) rejects every wait, so the story card shows the error instead of an
+// empty picture forever
 function waitSprites(keys, onProgress) {
-  return new Promise((resolve) => {
-    const check = () => {
+  return new Promise((resolve, reject) => {
+    const check = (failMsg) => {
+      if (failMsg) { spriteWaiters.delete(check); reject(new Error(failMsg)); return true; }
       if (onProgress) onProgress(keys.filter((k) => sprites.has(k)).length, keys.length);
       if (keys.every((k) => sprites.has(k))) { spriteWaiters.delete(check); resolve(); return true; }
       return false;
@@ -637,6 +642,15 @@ function waitSprites(keys, onProgress) {
     if (!check()) spriteWaiters.add(check);
   });
 }
+function failSpriteWaiters(msg) { for (const w of [...spriteWaiters]) w(msg); }
+// the story waits for the sprite model to load: an init error / crash ends the wait with the message
+function waitDiffuser() {
+  if (ready.diffuser) return Promise.resolve();
+  if (load.diff.err) return Promise.reject(new Error("the sprite model failed to load: " + load.diff.err));
+  return new Promise((resolve, reject) => { diffuserReady.then(resolve); diffuserFailWaiters.add(reject); });
+}
+const diffuserFailWaiters = new Set();
+function failDiffuserWaiters(msg) { for (const r of [...diffuserFailWaiters]) r(new Error("the sprite model failed to load: " + msg)); diffuserFailWaiters.clear(); }
 function storySpriteArrived() { for (const w of [...spriteWaiters]) w(); refreshStorySurround(); }
 function planStorySurround(scn) {
   scn.surroundPlan = buildSurroundPlan(scn.surround, { resolvedBands: scn.resolvedBands, worldW: scn.worldW, seed: 1, time: scn.meta.time, lane: scn.lane,
@@ -775,7 +789,7 @@ async function playStory(getRaw, { name = null, parsed = null } = {}) {
     normalize();
     ui.card.querySelector("h2").textContent = S.data.title;
     ui.statusEl.textContent = "Loading the sprite model...";
-    await diffuserReady;
+    await waitDiffuser();
     if (my !== storySeq) return;
     normalize();   // again with the sprite model's vocab: unknown species are checked against it
     for (const [i, sd] of S.data.scenes.entries()) {
@@ -965,7 +979,7 @@ async function playV5Text(text, storyText = "", { title = null, source = "v5 sce
     S.data = { title: title || (sentences[0] ? (sentences[0].length > 60 ? sentences[0].slice(0, 57) + "..." : sentences[0]) : "v5 scene"), text: storyText || "", sentences, notes: [], errors: [], source };
     ui.card.querySelector("h2").textContent = S.data.title;
     ui.statusEl.textContent = "Loading the sprite model...";
-    await diffuserReady;
+    await waitDiffuser();
     if (my !== storySeq) return null;
     S.prepared = prepareV5(parsed, { vocab: vocabSet, sideView: QS.get("side") !== "0" });
     S.v5 = { text, parsed };
@@ -1417,10 +1431,14 @@ diffuser.onmessage = (e) => {
   if (m.type === "progress") { load.diff.loaded = m.loaded; load.diff.total = Math.max(load.diff.total, m.total); load.diff.state = m.loaded >= m.total && m.total ? "compiling session" : "downloading"; paintOverlay(); }
   else if (m.type === "vocab") { vocabSet = new Set(m.words); }
   else if (m.type === "ready") { ready.diffuser = true; load.diff.state = "ready"; load.diff.info = m; paintOverlay(); diffuserReadyResolve(); maybeHideOverlay(); }
-  else if (m.type === "error") { load.diff.err = m.message; paintOverlay(); }
+  else if (m.type === "error" && !ready.diffuser) { load.diff.err = m.message; paintOverlay(); failDiffuserWaiters(m.message); }
   else onDiffuserMsg(e);
 };
-diffuser.onerror = (e) => { load.diff.err = e.message || "diffuser worker failed to start"; paintOverlay(); };
+diffuser.onerror = (e) => {
+  const msg = e.message || (ready.diffuser ? "the sprite worker crashed (out of memory?)" : "diffuser worker failed to start");
+  if (!ready.diffuser) { load.diff.err = msg; paintOverlay(); failDiffuserWaiters(msg); }
+  else { inflight.clear(); failSpriteWaiters("the sprite model failed: " + msg); }
+};
 ensurePlanner(PLANNER_ID);
 diffuser.postMessage({ type: "init", base: HF_PIXEL_BASE, variant: VARIANT, threads: THREADS.diffuser, ortUrl: ORT_URL, wasmDir: ORT_WASM_DIR });
 loadVocabPriors(new URL("./vocab_priors.json", location.href).href).then((p) => { priors = p; }).catch(() => { priors = null; });
