@@ -1,0 +1,689 @@
+{
+ "url": "http://localhost:8777/pixel-scene/simple.html",
+ "when": "2026-12-13T13:14:13.513Z",
+ "env": null,
+ "load": {
+  "pageReadyMs": 865,
+  "loadedMs": 756,
+  "planner": [
+   {
+    "id": "smollm2-scene-v4-fast",
+    "ms": 736,
+    "workerMs": 727,
+    "cache": {
+     "hits": 10,
+     "misses": 0,
+     "netBytes": 0,
+     "errors": []
+    }
+   }
+  ],
+  "diffuserMs": 741,
+  "threads": {
+   "planner": 4,
+   "diffuser": 8
+  },
+  "coi": true,
+  "hc": 14
+ },
+ "prompts": [
+  {
+   "label": "v4_prompt_first",
+   "planner": "smollm2-scene-v4-fast",
+   "wallMs": 3940,
+   "totalMs": 3874,
+   "msPrefill": 19,
+   "msDecode": 331,
+   "steps": 46,
+   "tokens": 45,
+   "msPerTok": 7.355555555555555,
+   "planMs": 351,
+   "swapLoad": null
+  },
+  {
+   "label": "v4_prompt_after_stories",
+   "planner": "smollm2-scene-v4-fast",
+   "wallMs": 1103,
+   "totalMs": 1059,
+   "msPrefill": 20,
+   "msDecode": 282,
+   "steps": 46,
+   "tokens": 45,
+   "msPerTok": 6.266666666666667,
+   "planMs": 302,
+   "swapLoad": {
+    "id": "smollm2-scene-v4-fast",
+    "ms": 755,
+    "workerMs": 749,
+    "cache": {
+     "hits": 10,
+     "misses": 0,
+     "netBytes": 0,
+     "errors": []
+    }
+   }
+  }
+ ],
+ "stories": [
+  {
+   "t0": 5061.840000033379,
+   "text": "Once upon a time, a little brown bear lived at the edge of a sunny meadow. One morning she found a red ball lying in the grass. She rolled the ball toward her friend the rabbit. The rabbit hopped after it and pushed it back to the bear. They played together until the sun went down.",
+   "sentences": 5,
+   "kind": "five",
+   "loadMs": 732,
+   "tokens": 146,
+   "steps": 147,
+   "msPrefill": 83,
+   "msDecode": 1078,
+   "msPerTok": 7.383561643835616,
+   "planMs": 1162,
+   "wallMs": 1894,
+   "prefixLen": 17,
+   "aborted": false,
+   "hitMax": false,
+   "firstQueueMs": 1509,
+   "queuedWhilePlanning": 13,
+   "readyWhenPlanned": 3,
+   "playableMs": 6222,
+   "name": "childrens_book",
+   "clickToPlayMs": 6341,
+   "scenes": 1,
+   "beats": 5,
+   "other": 1,
+   "droppedLines": 0,
+   "swapLoad": {
+    "id": "smollm2-scene-v5-fast",
+    "ms": 732,
+    "workerMs": 717,
+    "cache": {
+     "hits": 10,
+     "misses": 0,
+     "netBytes": 0,
+     "errors": []
+    }
+   },
+   "memAtReady": {
+    "totalMB": 3556,
+    "rendererMB": 2899
+   }
+  },
+  {
+   "t0": 11910.605000019073,
+   "text": "In the garden, a cat sat beside a small pond. A frog jumped onto a lily pad. \"Good morning!\" said the frog. \"Do you want to play?\" asked the cat. The frog laughed and swam away.",
+   "sentences": 5,
+   "kind": "five",
+   "loadMs": 0,
+   "tokens": 160,
+   "steps": 161,
+   "msPrefill": 62,
+   "msDecode": 1140,
+   "msPerTok": 7.125,
+   "planMs": 1203,
+   "wallMs": 1203,
+   "prefixLen": 17,
+   "aborted": false,
+   "hitMax": false,
+   "firstQueueMs": 639,
+   "queuedWhilePlanning": 12,
+   "readyWhenPlanned": 7,
+   "playableMs": 3210,
+   "name": "dialogue",
+   "clickToPlayMs": 3314,
+   "scenes": 1,
+   "beats": 6,
+   "other": 0,
+   "droppedLines": 0,
+   "swapLoad": null,
+   "memAtReady": {
+    "totalMB": 3590,
+    "rendererMB": 2926
+   }
+  },
+  {
+   "t0": 15742.455000042915,
+   "text": "On the surface of the moon, an astronaut stepped out of her rocket. A small robot rolled down the ramp behind her. The robot picked up a shiny rock and gave it to the astronaut. The astronaut waved at the earth in the dark sky. Then they both walked back to the rocket.",
+   "sentences": 5,
+   "kind": "five",
+   "loadMs": 0,
+   "tokens": 172,
+   "steps": 173,
+   "msPrefill": 78,
+   "msDecode": 1205,
+   "msPerTok": 7.005813953488372,
+   "planMs": 1284,
+   "wallMs": 1284,
+   "prefixLen": 17,
+   "aborted": false,
+   "hitMax": false,
+   "firstQueueMs": 800,
+   "queuedWhilePlanning": 12,
+   "readyWhenPlanned": 0,
+   "playableMs": 6479,
+   "name": "robot_astronaut",
+   "clickToPlayMs": 6532,
+   "scenes": 1,
+   "beats": 6,
+   "other": 0,
+   "droppedLines": 0,
+   "swapLoad": null,
+   "memAtReady": {
+    "totalMB": 3605,
+    "rendererMB": 2949
+   }
+  },
+  {
+   "t0": 22760.56000006199,
+   "text": "By a quiet river, an otter floated on its back. A heron stood still in the shallow water. Suddenly a fish jumped out of the river. The heron chased the fish, but the otter caught it first. The otter swam to the bank and ate the fish.",
+   "sentences": 5,
+   "kind": "five",
+   "loadMs": 0,
+   "tokens": 184,
+   "steps": 185,
+   "msPrefill": 76,
+   "msDecode": 1339,
+   "msPerTok": 7.2771739130434785,
+   "planMs": 1416,
+   "wallMs": 1416,
+   "prefixLen": 17,
+   "aborted": false,
+   "hitMax": false,
+   "firstQueueMs": 822,
+   "queuedWhilePlanning": 15,
+   "readyWhenPlanned": 4,
+   "playableMs": 6145,
+   "name": "otter_river",
+   "clickToPlayMs": 6254,
+   "scenes": 1,
+   "beats": 7,
+   "other": 0,
+   "droppedLines": 0,
+   "swapLoad": null,
+   "memAtReady": {
+    "totalMB": 3687,
+    "rendererMB": 3031
+   }
+  },
+  {
+   "t0": 29591.580000042915,
+   "text": "On a snowy hill, a fox crept toward a sleeping rabbit. The rabbit woke up and ran into the forest. The fox followed it between the pine trees. An owl watched them from a high branch. At last the rabbit hid in a hollow log and the fox gave up.",
+   "sentences": 5,
+   "kind": "five",
+   "loadMs": 0,
+   "tokens": 184,
+   "steps": 185,
+   "msPrefill": 74,
+   "msDecode": 1336,
+   "msPerTok": 7.260869565217392,
+   "planMs": 1410,
+   "wallMs": 1411,
+   "prefixLen": 17,
+   "aborted": false,
+   "hitMax": false,
+   "firstQueueMs": 834,
+   "queuedWhilePlanning": 13,
+   "readyWhenPlanned": 1,
+   "playableMs": 6669,
+   "name": "fox_snow",
+   "clickToPlayMs": 6815,
+   "scenes": 1,
+   "beats": 7,
+   "other": 0,
+   "droppedLines": 0,
+   "swapLoad": null,
+   "memAtReady": {
+    "totalMB": 3635,
+    "rendererMB": 2978
+   }
+  },
+  {
+   "t0": 37025.7800000906,
+   "text": "In a busy farmyard, a pig rolled in the mud while a hen pecked at the corn. A dog barked at the hen and chased her around the barn. The farmer came out and called the dog. Later that night, the dog slept by the fire in the farmhouse kitchen. A cat crept across the table. The cat knocked a cup onto the floor. The dog woke up and barked at the cat.",
+   "sentences": 7,
+   "kind": "long",
+   "loadMs": 0,
+   "tokens": 342,
+   "steps": 343,
+   "msPrefill": 107,
+   "msDecode": 2872,
+   "msPerTok": 8.397660818713451,
+   "planMs": 2980,
+   "wallMs": 2981,
+   "prefixLen": 17,
+   "aborted": false,
+   "hitMax": false,
+   "firstQueueMs": 904,
+   "queuedWhilePlanning": 28,
+   "readyWhenPlanned": 6,
+   "playableMs": 13206,
+   "name": "farm_two_scenes",
+   "clickToPlayMs": 13281,
+   "scenes": 2,
+   "beats": 9,
+   "other": 0,
+   "droppedLines": 2,
+   "swapLoad": null,
+   "memAtReady": {
+    "totalMB": 3884,
+    "rendererMB": 3226
+   }
+  },
+  {
+   "t0": 51175.97500002384,
+   "text": "It was a calm and quiet afternoon. Everything felt peaceful and still.",
+   "sentences": 2,
+   "kind": "guard",
+   "loadMs": 0,
+   "tokens": 37,
+   "steps": 38,
+   "msPrefill": 28,
+   "msDecode": 222,
+   "msPerTok": 6,
+   "planMs": 251,
+   "wallMs": 251,
+   "prefixLen": 17,
+   "aborted": false,
+   "hitMax": false,
+   "firstQueueMs": 251,
+   "queuedWhilePlanning": 7,
+   "readyWhenPlanned": 6,
+   "playableMs": 714,
+   "name": "no_action",
+   "clickToPlayMs": 779,
+   "scenes": 1,
+   "beats": 0,
+   "other": 0,
+   "droppedLines": 0,
+   "swapLoad": null,
+   "memAtReady": {
+    "totalMB": 3901,
+    "rendererMB": 3236
+   }
+  }
+ ],
+ "memory": {
+  "load": {
+   "rssPeak": {
+    "totalMB": 2216,
+    "rendererMB": 1612
+   }
+  },
+  "v4_prompt_first": {
+   "rssPeak": {
+    "totalMB": 2842,
+    "rendererMB": 2197
+   }
+  },
+  "story_childrens_book": {
+   "rssPeak": {
+    "totalMB": 4296,
+    "rendererMB": 3631
+   }
+  },
+  "story_dialogue": {
+   "rssPeak": {
+    "totalMB": 3591,
+    "rendererMB": 2933
+   }
+  },
+  "story_robot_astronaut": {
+   "rssPeak": {
+    "totalMB": 3615,
+    "rendererMB": 2950
+   }
+  },
+  "story_otter_river": {
+   "rssPeak": {
+    "totalMB": 3697,
+    "rendererMB": 3031
+   }
+  },
+  "story_fox_snow": {
+   "rssPeak": {
+    "totalMB": 3693,
+    "rendererMB": 3032
+   }
+  },
+  "story_farm_two_scenes": {
+   "rssPeak": {
+    "totalMB": 3895,
+    "rendererMB": 3234
+   }
+  },
+  "story_no_action": {
+   "rssPeak": {
+    "totalMB": 3901,
+    "rendererMB": 3236
+   }
+  },
+  "v4_prompt_after_stories": {
+   "rssPeak": {
+    "totalMB": 4747,
+    "rendererMB": 4079
+   }
+  },
+  "peak": {
+   "chromeTotalMB": 4747,
+   "rendererMB": 4079
+  },
+  "timeline": [
+   {
+    "t": 0,
+    "phase": "load",
+    "totalMB": 1189,
+    "rendererMB": 589
+   },
+   {
+    "t": 1016,
+    "phase": "v4_prompt_first",
+    "totalMB": 2436,
+    "rendererMB": 1829
+   },
+   {
+    "t": 2018,
+    "phase": "v4_prompt_first",
+    "totalMB": 2630,
+    "rendererMB": 1986
+   },
+   {
+    "t": 3030,
+    "phase": "v4_prompt_first",
+    "totalMB": 2747,
+    "rendererMB": 2103
+   },
+   {
+    "t": 4037,
+    "phase": "v4_prompt_first",
+    "totalMB": 2818,
+    "rendererMB": 2174
+   },
+   {
+    "t": 5044,
+    "phase": "story_childrens_book",
+    "totalMB": 3205,
+    "rendererMB": 2546
+   },
+   {
+    "t": 6053,
+    "phase": "story_childrens_book",
+    "totalMB": 4046,
+    "rendererMB": 3387
+   },
+   {
+    "t": 7054,
+    "phase": "story_childrens_book",
+    "totalMB": 3547,
+    "rendererMB": 2882
+   },
+   {
+    "t": 8062,
+    "phase": "story_childrens_book",
+    "totalMB": 3562,
+    "rendererMB": 2897
+   },
+   {
+    "t": 9070,
+    "phase": "story_childrens_book",
+    "totalMB": 3582,
+    "rendererMB": 2917
+   },
+   {
+    "t": 10073,
+    "phase": "story_childrens_book",
+    "totalMB": 3568,
+    "rendererMB": 2910
+   },
+   {
+    "t": 11079,
+    "phase": "story_childrens_book",
+    "totalMB": 3556,
+    "rendererMB": 2899
+   },
+   {
+    "t": 12083,
+    "phase": "story_dialogue",
+    "totalMB": 3573,
+    "rendererMB": 2915
+   },
+   {
+    "t": 13096,
+    "phase": "story_dialogue",
+    "totalMB": 3590,
+    "rendererMB": 2926
+   },
+   {
+    "t": 14099,
+    "phase": "story_dialogue",
+    "totalMB": 3590,
+    "rendererMB": 2926
+   },
+   {
+    "t": 15105,
+    "phase": "story_dialogue",
+    "totalMB": 3591,
+    "rendererMB": 2927
+   },
+   {
+    "t": 16113,
+    "phase": "story_robot_astronaut",
+    "totalMB": 3602,
+    "rendererMB": 2933
+   },
+   {
+    "t": 17117,
+    "phase": "story_robot_astronaut",
+    "totalMB": 3615,
+    "rendererMB": 2949
+   },
+   {
+    "t": 18123,
+    "phase": "story_robot_astronaut",
+    "totalMB": 3615,
+    "rendererMB": 2949
+   },
+   {
+    "t": 19131,
+    "phase": "story_robot_astronaut",
+    "totalMB": 3615,
+    "rendererMB": 2949
+   },
+   {
+    "t": 20150,
+    "phase": "story_robot_astronaut",
+    "totalMB": 3615,
+    "rendererMB": 2949
+   },
+   {
+    "t": 21145,
+    "phase": "story_robot_astronaut",
+    "totalMB": 3610,
+    "rendererMB": 2949
+   },
+   {
+    "t": 22151,
+    "phase": "story_robot_astronaut",
+    "totalMB": 3606,
+    "rendererMB": 2950
+   },
+   {
+    "t": 23161,
+    "phase": "story_otter_river",
+    "totalMB": 3617,
+    "rendererMB": 2950
+   },
+   {
+    "t": 24162,
+    "phase": "story_otter_river",
+    "totalMB": 3695,
+    "rendererMB": 3028
+   },
+   {
+    "t": 25170,
+    "phase": "story_otter_river",
+    "totalMB": 3697,
+    "rendererMB": 3030
+   },
+   {
+    "t": 26175,
+    "phase": "story_otter_river",
+    "totalMB": 3697,
+    "rendererMB": 3030
+   },
+   {
+    "t": 27186,
+    "phase": "story_otter_river",
+    "totalMB": 3697,
+    "rendererMB": 3031
+   },
+   {
+    "t": 28192,
+    "phase": "story_otter_river",
+    "totalMB": 3692,
+    "rendererMB": 3031
+   },
+   {
+    "t": 29196,
+    "phase": "story_otter_river",
+    "totalMB": 3692,
+    "rendererMB": 3031
+   },
+   {
+    "t": 30259,
+    "phase": "story_fox_snow",
+    "totalMB": 3644,
+    "rendererMB": 2976
+   },
+   {
+    "t": 31211,
+    "phase": "story_fox_snow",
+    "totalMB": 3648,
+    "rendererMB": 2980
+   },
+   {
+    "t": 32221,
+    "phase": "story_fox_snow",
+    "totalMB": 3648,
+    "rendererMB": 2980
+   },
+   {
+    "t": 33224,
+    "phase": "story_fox_snow",
+    "totalMB": 3648,
+    "rendererMB": 2980
+   },
+   {
+    "t": 34230,
+    "phase": "story_fox_snow",
+    "totalMB": 3648,
+    "rendererMB": 2980
+   },
+   {
+    "t": 35239,
+    "phase": "story_fox_snow",
+    "totalMB": 3638,
+    "rendererMB": 2980
+   },
+   {
+    "t": 36241,
+    "phase": "story_fox_snow",
+    "totalMB": 3636,
+    "rendererMB": 2978
+   },
+   {
+    "t": 37254,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3642,
+    "rendererMB": 2979
+   },
+   {
+    "t": 38293,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3666,
+    "rendererMB": 2997
+   },
+   {
+    "t": 39346,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3819,
+    "rendererMB": 3150
+   },
+   {
+    "t": 40269,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3895,
+    "rendererMB": 3226
+   },
+   {
+    "t": 41276,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3895,
+    "rendererMB": 3226
+   },
+   {
+    "t": 42283,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3890,
+    "rendererMB": 3226
+   },
+   {
+    "t": 43289,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3885,
+    "rendererMB": 3226
+   },
+   {
+    "t": 44296,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3885,
+    "rendererMB": 3226
+   },
+   {
+    "t": 45308,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3885,
+    "rendererMB": 3226
+   },
+   {
+    "t": 46307,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3885,
+    "rendererMB": 3226
+   },
+   {
+    "t": 47315,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3885,
+    "rendererMB": 3226
+   },
+   {
+    "t": 48321,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3884,
+    "rendererMB": 3226
+   },
+   {
+    "t": 49329,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3884,
+    "rendererMB": 3226
+   },
+   {
+    "t": 50331,
+    "phase": "story_farm_two_scenes",
+    "totalMB": 3892,
+    "rendererMB": 3233
+   },
+   {
+    "t": 51338,
+    "phase": "story_no_action",
+    "totalMB": 3901,
+    "rendererMB": 3235
+   },
+   {
+    "t": 52348,
+    "phase": "v4_prompt_after_stories",
+    "totalMB": 4479,
+    "rendererMB": 3810
+   }
+  ]
+ }
+}

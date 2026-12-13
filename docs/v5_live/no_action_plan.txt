@@ -1,0 +1,7 @@
+It was a calm and quiet afternoon. Everything felt peaceful and still.
+
+setting: none | time: day | weather: clear
+layer sky: sky
+layer ground: grass
+obj person: person [small] ~breathe
+rel person on ground

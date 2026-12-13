@@ -96,7 +96,7 @@ export class FastPlanner {
  * Same contract as simple_gen.generateBatch.  o: { planner:FastPlanner, messages, rows, maxNewTokens, eosIds, onRow, onStep }  (messages[1].content = the user prompt; system comes from the planner)
  * @returns {Promise<{texts, nTokens, steps, msPrefill, msDecode, prefixLen}>}
  */
-export async function generateBatchFast({ planner, messages, rows, maxNewTokens = 300, eosIds = [0, 2], onRow = null, onStep = null }) {
+export async function generateBatchFast({ planner, messages, rows, maxNewTokens = 300, eosIds = [0, 2], onRow = null, onStep = null, shouldStop = null }) {
   const B = rows.length, eos = new Set(eosIds), tokenizer = planner.tokenizer, vmap = planner.vmap;
   const user = messages.find((m) => m.role === "user").content;
   const prompt = planner.chatIds(user);
@@ -127,7 +127,7 @@ export async function generateBatchFast({ planner, messages, rows, maxNewTokens 
     }
     steps++;
     if (onStep) onStep(steps, pieces, ids.map((r) => r.length), done);
-    if (steps >= maxNewTokens || done.every((x) => x)) break;
+    if (steps >= maxNewTokens || done.every((x) => x) || (shouldStop && shouldStop())) break;   // shouldStop: the caller aborted (rows end as they are)
     ({ logits, past } = await planner.step(next, B, 1, len, past)); len++;
   }
   for (let b = 0; b < B; b++) if (!done[b]) { done[b] = true; if (onRow) onRow(b, pieces[b], true); }

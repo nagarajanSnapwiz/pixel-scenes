@@ -1,0 +1,17 @@
+In the garden, a cat sat beside a small pond. A frog jumped onto a lily pad. "Good morning!" said the frog. "Do you want to play?" asked the cat. The frog laughed and swam away.
+
+setting: garden | time: day | weather: clear
+layer sky: sky
+layer ground: grass
+obj cat: cat [tiny] ~breathe
+obj frog: frog [tiny] ~breathe
+obj lily: lily pad [small] ~none
+surround far: tree, garden fence
+surround ground: grass tuft, flower
+surround fore: fern
+beat cat: sit "sit" s0
+beat frog: jump on lily "jump" s1
+beat frog: say at cat "say" s2 "good morning!"
+beat frog: say at cat "say" s2 "do you want to play?"
+beat frog: emote "laugh" s3
+beat frog: swim "swim away" s3

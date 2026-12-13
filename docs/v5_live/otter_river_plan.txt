@@ -1,0 +1,20 @@
+By a quiet river, an otter floated on its back. A heron stood still in the shallow water. Suddenly a fish jumped out of the river. The heron chased the fish, but the otter caught it first. The otter swam to the bank and ate the fish.
+
+setting: riverbank | time: day | weather: clear
+layer sky: sky
+layer water: river
+layer ground: grass
+obj otter: otter [small] ~breathe
+obj heron: heron [small] ~breathe
+obj fish: fish [tiny] ~breathe
+obj bank: bank [medium] ~none
+surround far: willow tree
+surround ground: pebble, grass tuft
+surround fore: reed
+beat otter: float "float" s0
+beat heron: stand "stand still" s1
+beat fish: jump "jump out" s2
+beat heron: run chase fish "chase" s3
+beat otter: carry fish "catch" s3
+beat otter: swim to bank "swim" s4
+beat otter: eat fish "eat" s4

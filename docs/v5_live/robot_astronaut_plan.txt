@@ -1,0 +1,18 @@
+On the surface of the moon, an astronaut stepped out of her rocket. A small robot rolled down the ramp behind her. The robot picked up a shiny rock and gave it to the astronaut. The astronaut waved at the earth in the dark sky. Then they both walked back to the rocket.
+
+setting: moon | time: night | weather: clear
+layer sky: dark sky
+layer ground: moon surface
+obj astronaut: woman astronaut [small] ~breathe
+obj robot: small robot [small] ~breathe
+obj rocket: rocket [large] ~none
+obj ramp: ramp [medium] ~none
+obj rock: shiny rock [tiny] ~none
+obj earth: earth [huge] ~none
+surround ground: moon rock, crater
+beat astronaut: exit "step out" s0
+beat robot: roll to ramp "roll" s1
+beat robot: carry rock "pick up" s2
+beat robot: give rock to astronaut "give" s2
+beat astronaut: emote at earth "wave" s3
+beat astronaut,robot: walk "walk back" s4

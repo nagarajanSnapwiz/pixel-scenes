@@ -1,0 +1,20 @@
+On a snowy hill, a fox crept toward a sleeping rabbit. The rabbit woke up and ran into the forest. The fox followed it between the pine trees. An owl watched them from a high branch. At last the rabbit hid in a hollow log and the fox gave up.
+
+setting: snowy hill | time: day | weather: snow
+layer sky: gray sky
+layer far: pine tree ~spiky
+layer ground: snow
+obj fox: fox [small] ~breathe
+obj rabbit: sleeping rabbit [small] ~breathe
+obj owl: owl [small] ~breathe
+obj log: hollow log [medium] ~none
+surround far: pine tree
+surround ground: footprint, pine cone
+surround fore: bush
+beat fox: sneak toward rabbit "creep" s0
+beat rabbit: alert "wake up" s1
+beat rabbit: run "run" s1
+beat fox: walk follow rabbit "follow" s2
+beat owl: look at fox,rabbit "watch" s3
+beat rabbit: hide to log "hide" s4
+beat fox: give "give up" s4

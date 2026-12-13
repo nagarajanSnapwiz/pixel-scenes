@@ -1,0 +1,36 @@
+In a busy farmyard, a pig rolled in the mud while a hen pecked at the corn. A dog barked at the hen and chased her around the barn. The farmer came out and called the dog. Later that night, the dog slept by the fire in the farmhouse kitchen. A cat crept across the table. The cat knocked a cup onto the floor. The dog woke up and barked at the cat.
+
+setting: farmyard | time: day | weather: clear
+layer sky: sky
+layer ground: mud
+obj pig: pig [small] ~breathe
+obj hen: chicken [small] ~breathe
+obj dog: dog [small] ~breathe
+obj corn: corn [tiny] ~none
+obj barn: barn [large] ~none
+obj fire: fire [small] ~flicker
+surround far: tree, fence
+surround ground: straw, pebble
+beat pig: roll "roll" s0
+beat hen: eat corn "peck" s0
+beat dog: say at hen "bark" s1
+beat dog: run "chase" s1
+beat farmer: exit "come out" s2
+beat farmer: say at dog "call" s2
+scene
+setting: farmhouse kitchen | time: night | weather: clear
+layer wall: wooden wall
+layer floor: wooden floor
+obj dog: dog [small] ~breathe
+obj cat: cat [tiny] ~breathe
+obj fire: fire [small] ~flicker
+obj cup: cup [tiny] ~none
+obj table: wooden table [medium] ~none
+surround far: window, shelf
+surround ceiling: ceiling lamp
+surround ground: rug, crumb
+beat dog: sleep to table "sleep" s3
+beat cat: sneak to table "creep" s4
+beat cat: work cup "knock" s5
+beat dog: alert at cat "wake" s6
+beat dog: say at cat "bark" s6

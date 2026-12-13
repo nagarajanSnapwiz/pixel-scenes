@@ -1,0 +1,17 @@
+Once upon a time, a little brown bear lived at the edge of a sunny meadow. One morning she found a red ball lying in the grass. She rolled the ball toward her friend the rabbit. The rabbit hopped after it and pushed it back to the bear. They played together until the sun went down.
+
+setting: meadow | time: day | weather: clear
+layer sky: sky
+layer far: hill ~rolling
+layer ground: grass
+obj bear: brown bear [medium] ~breathe
+obj rabbit: rabbit [small] ~breathe
+obj ball: red ball [tiny] ~none
+surround far: tree, hill
+surround ground: flower, grass tuft
+surround fore: bush
+beat bear: look at ball "find" s1
+beat bear: roll toward rabbit "roll" s2
+beat rabbit: hop toward ball "hop" s3
+beat rabbit: push ball "push" s3
+beat bear,rabbit: other "play" s4

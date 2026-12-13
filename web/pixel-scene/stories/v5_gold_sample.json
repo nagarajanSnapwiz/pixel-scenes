@@ -1,0 +1,248 @@
+{
+ "source": "data/story_v5/test_gold.jsonl (hand-checked v5 test stories; never used for training) + 1 hand-written fight example",
+ "stories": [
+  {
+   "sid": "st900003",
+   "gold_index": 3,
+   "title": "On a rainy day in the savanna, the ogre picked up a cooker w...",
+   "text": "On a rainy day in the savanna, the ogre picked up a cooker while the hunter looked around for shelter. The rocket set off, and the pike splashed as the ogre and hunter ran off beneath an acacia tree.",
+   "sentences": [
+    "On a rainy day in the savanna, the ogre picked up a cooker while the hunter looked around for shelter.",
+    "The rocket set off, and the pike splashed as the ogre and hunter ran off beneath an acacia tree."
+   ],
+   "v5": "setting: savanna | time: day | weather: rain\nlayer sky: gray sky\nlayer far: hill ~rolling\nlayer ground: grass\nobj ogre: ogre [small] ~breathe\nobj cooker: cooker [medium] ~none\nobj hunter: hunter [small] ~breathe\nobj rocket: rocket [large] ~none\nobj pike: pike [small] ~breathe\nobj tree: acacia tree [large] ~sway\nsurround ground: grass tuft, rock\nbeat ogre: carry cooker \"pick up\" s0\nbeat hunter: look \"look around\" s0 &\nbeat rocket: fly \"set off\" s1\nbeat pike: swim \"splash\" s1\nbeat ogre,hunter: run \"run off\" s1 &"
+  },
+  {
+   "sid": "st900007",
+   "gold_index": 7,
+   "title": "The gunslinger hurried into the fire station and spotted a f...",
+   "text": "The gunslinger hurried into the fire station and spotted a footstool beside the hose. He carried the stool aboard a rescue boat and paddled toward a sunken pirate ship. Below deck, he found a rusty chest and nudged it open. The gunslinger lifted the lid and discovered a sleepy parrot. He guided the bird onto the footstool and climbed back to the surface. At last, the gunslinger and his feathered passenger returned to shore.",
+   "sentences": [
+    "The gunslinger hurried into the fire station and spotted a footstool beside the hose.",
+    "He carried the stool aboard a rescue boat and paddled toward a sunken pirate ship.",
+    "Below deck, he found a rusty chest and nudged it open.",
+    "The gunslinger lifted the lid and discovered a sleepy parrot.",
+    "He guided the bird onto the footstool and climbed back to the surface.",
+    "At last, the gunslinger and his feathered passenger returned to shore."
+   ],
+   "v5": "setting: fire station | time: day | weather: clear\nlayer wall: brick wall\nlayer floor: concrete floor\nobj gunslinger: gunslinger [small] ~breathe\nobj stool: footstool [small] ~none\nobj hose: hose [small] ~none\nsurround far: fire truck, ladder\nsurround ceiling: ceiling lamp\nsurround ground: boot\nbeat gunslinger: run \"hurry\" s0\nbeat gunslinger: look at stool \"spot\" s0\nscene\nsetting: bay | time: day | weather: clear\nlayer sky: sky\nlayer water: sea\nobj gunslinger: gunslinger [small] ~breathe\nobj stool: footstool [small] ~none\nobj boat: rescue boat [medium] ~bob\nobj ship: pirate ship [large] ~none\nsurround far: island\nsurround fore: buoy, reed\nbeat gunslinger: carry stool on boat \"carry\" s1\nbeat gunslinger: drive toward ship \"paddle\" s1\nscene\nsetting: pirate ship | time: day | weather: clear\nlayer water: sea\nlayer floor: wooden floor\nobj gunslinger: gunslinger [small] ~breathe\nobj stool: footstool [small] ~none\nobj ship: pirate ship [large] ~none\nobj chest: rusty chest [medium] ~none\nobj parrot: sleepy parrot [small] ~breathe\nsurround far: barrel, rope\nsurround ceiling: wooden beam\nsurround ground: coin\nbeat gunslinger: look at chest \"find\" s2\nbeat gunslinger: push chest \"nudge\" s2\nbeat gunslinger: work chest \"lift\" s3\nbeat gunslinger: look at parrot \"discover\" s3\nbeat gunslinger: carry parrot to stool \"guide\" s4\nbeat gunslinger: climb \"climb back\" s4\nscene\nsetting: shore | time: day | weather: clear\nlayer sky: sky\nlayer water: sea\nlayer ground: sand\nobj gunslinger: gunslinger [small] ~breathe\nobj parrot: sleepy parrot [small] ~breathe\nsurround far: island\nsurround ground: seashell, pebble\nbeat gunslinger,parrot: walk \"return\" s5"
+  },
+  {
+   "sid": "st900009",
+   "gold_index": 9,
+   "title": "At night, a smuggler and robber slipped into the flower shop...",
+   "text": "At night, a smuggler and robber slipped into the flower shop as the cockatoo squawked from a shelf. The maid watered basil and mint while Venus, the pilot, steered a tiny toy plane between the pots. The smuggler tiptoed out, and the robber hurried after, while the cockatoo flapped above them.",
+   "sentences": [
+    "At night, a smuggler and robber slipped into the flower shop as the cockatoo squawked from a shelf.",
+    "The maid watered basil and mint while Venus, the pilot, steered a tiny toy plane between the pots.",
+    "The smuggler tiptoed out, and the robber hurried after, while the cockatoo flapped above them."
+   ],
+   "v5": "setting: flower shop | time: night | weather: clear\nlayer wall: brick wall\nlayer floor: wooden floor\nobj smuggler: man [small] ~breathe\nobj robber: man [small] ~breathe\nobj cockatoo: cockatoo [small] ~breathe\nobj maid: maid [small] ~breathe\nobj venus: woman [small] ~breathe\nobj plane: toy plane [tiny] ~none\nobj herbs: herb x2 [tiny] ~sway\nobj pot: flower pot x4 [small] ~none\nsurround far: flower shelf\nsurround ceiling: ceiling lamp\nsurround ground: fallen leaf\nbeat smuggler,robber: enter \"slip into\" s0\nbeat cockatoo: say \"squawk\" s0 &\nbeat maid: work herbs \"water\" s1\nbeat venus: work plane \"steer\" s1 &\nbeat smuggler: exit \"tiptoe out\" s2\nbeat robber: run follow smuggler \"hurry after\" s2 &\nbeat cockatoo: fly \"flap\" s2 &"
+  },
+  {
+   "sid": "st900014",
+   "gold_index": 14,
+   "title": "In the evening town park, a monster called Muck carried a mi...",
+   "text": "In the evening town park, a monster called Muck carried a mint leaf to a bench. Muck gave it to a squirrel, who sniffed the leaf.",
+   "sentences": [
+    "In the evening town park, a monster called Muck carried a mint leaf to a bench.",
+    "Muck gave it to a squirrel, who sniffed the leaf."
+   ],
+   "v5": "setting: town park | time: dusk | weather: clear\nlayer sky: evening sky\nlayer far: tree line ~spiky\nlayer ground: grass\nobj muck: monster [small] ~breathe\nobj leaf: mint leaf [tiny] ~sway\nobj bench: wooden bench [medium] ~none\nobj squirrel: squirrel [tiny] ~breathe\nsurround far: oak tree, park tree\nsurround ground: grass tuft, fallen leaf\nbeat muck: carry leaf to bench \"carry\" s0\nbeat muck: give leaf to squirrel \"give\" s1\nbeat squirrel: look at leaf \"sniff\" s1"
+  },
+  {
+   "sid": "st900016",
+   "gold_index": 16,
+   "title": "At the toy shop, the wombat steered a toy truck toward the t...",
+   "text": "At the toy shop, the wombat steered a toy truck toward the tailgate display. The innkeeper carried a wooden carapace to the monkey, who held it up for the cuckoo. The cuckoo fluttered onto a bacon-shaped toy and pecked its painted stripes. The innkeeper wondered if the toy would fit in her wagon. The monkey gave the wombat a small drum, and the wombat tapped it.",
+   "sentences": [
+    "At the toy shop, the wombat steered a toy truck toward the tailgate display.",
+    "The innkeeper carried a wooden carapace to the monkey, who held it up for the cuckoo.",
+    "The cuckoo fluttered onto a bacon-shaped toy and pecked its painted stripes.",
+    "The innkeeper wondered if the toy would fit in her wagon.",
+    "The monkey gave the wombat a small drum, and the wombat tapped it."
+   ],
+   "v5": "setting: toy shop | time: day | weather: clear\nlayer wall: painted wall\nlayer floor: wooden floor\nobj wombat: wombat [small] ~breathe\nobj truck: toy truck [small] ~none\nobj innkeeper: innkeeper [small] ~breathe\nobj carapace: wooden carapace [small] ~none\nobj monkey: monkey [small] ~breathe\nobj cuckoo: cuckoo [tiny] ~breathe\nobj toy: toy bacon [small] ~none\nobj drum: small drum [tiny] ~none\nrel wombat on truck\nsurround far: toy shelf, shop window\nsurround ceiling: ceiling lamp\nsurround ground: toy block, wooden crate\nbeat wombat: drive on truck \"steer\" s0\nbeat innkeeper: carry carapace to monkey \"carry\" s1\nbeat monkey: carry carapace \"hold\" s1\nbeat cuckoo: fly on toy \"flutter\" s2\nbeat cuckoo: work toy \"peck\" s2\nbeat innkeeper: think \"wonder\" s3 \"will the toy fit in her wagon?\"\nbeat monkey: give drum to wombat \"give\" s4\nbeat wombat: work drum \"tap\" s4"
+  },
+  {
+   "sid": "st900019",
+   "gold_index": 19,
+   "title": "In a fairy-tale art studio, the porcupine painted stars alon...",
+   "text": "In a fairy-tale art studio, the porcupine painted stars along a carved pediment. The cod swam in a glass bowl while the pup dabbed gold paint onto a canvas. A gentle breeze lifted the porcupine's brush, and the cod splashed it back onto the table. The pup wagged its tail as they admired the shining picture.",
+   "sentences": [
+    "In a fairy-tale art studio, the porcupine painted stars along a carved pediment.",
+    "The cod swam in a glass bowl while the pup dabbed gold paint onto a canvas.",
+    "A gentle breeze lifted the porcupine's brush, and the cod splashed it back onto the table.",
+    "The pup wagged its tail as they admired the shining picture."
+   ],
+   "v5": "setting: art studio | time: day | weather: clear\nlayer wall: painted wall\nlayer floor: wooden floor\nobj porcupine: porcupine [small] ~breathe\nobj cod: cod [small] ~breathe\nobj bowl: glass bowl [small] ~none\nobj pup: puppy [small] ~breathe\nobj brush: paintbrush [tiny] ~none\nobj table: wooden table [medium] ~none\nobj canvas: canvas [medium] ~none\nobj picture: shining picture [medium] ~none\nrel cod in bowl\nsurround far: art shelf\nsurround ceiling: ceiling lamp\nsurround ground: paint pot, star ornament\nbeat porcupine: work \"paint\" s0\nbeat cod: swim \"swim\" s1\nbeat pup: work canvas \"dab\" s1 &\nbeat brush: float \"lift\" s2\nbeat cod: throw brush to table \"splash\" s2\nbeat porcupine,cod,pup: look at picture \"admire\" s3\nbeat pup: emote \"wag\" s3 &"
+  },
+  {
+   "sid": "st900022",
+   "gold_index": 22,
+   "title": "At night, a bass leapt from the lake shore as a phoenix circ...",
+   "text": "At night, a bass leapt from the lake shore as a phoenix circled above. A martian spotted a green light beneath the water. The trio paddled out and found a glowing shell. The phoenix lifted it home while the bass and martian cheered.",
+   "sentences": [
+    "At night, a bass leapt from the lake shore as a phoenix circled above.",
+    "A martian spotted a green light beneath the water.",
+    "The trio paddled out and found a glowing shell.",
+    "The phoenix lifted it home while the bass and martian cheered."
+   ],
+   "v5": "setting: lake | time: night | weather: clear\nlayer sky: night sky\nlayer water: lake\nlayer ground: shore\nobj bass: bass [small] ~breathe\nobj phoenix: phoenix [medium] ~breathe\nobj martian: martian [small] ~breathe\nobj light: green light [tiny] ~flicker\nobj shell: glowing shell [tiny] ~none\nsurround far: mountain, pine tree\nsurround ground: pebble, reed\nsurround fore: cattail\nbeat bass: jump \"leap\" s0\nbeat phoenix: fly \"circle\" s0 &\nbeat martian: look at light \"spot\" s1\nbeat bass,phoenix,martian: swim \"paddle\" s2\nbeat bass,phoenix,martian: look at shell \"find\" s2\nbeat phoenix: carry shell \"lift\" s3\nbeat bass,martian: emote \"cheer\" s3 &"
+  },
+  {
+   "sid": "st900023",
+   "gold_index": 23,
+   "title": "In the evening, a cricket tapped a gavel in the attic.",
+   "text": "In the evening, a cricket tapped a gavel in the attic. The puffin spread seaweed across an old trunk. A tiny drum was played by the gorilla with one careful finger. The cricket and puffin danced while the gorilla bowed.",
+   "sentences": [
+    "In the evening, a cricket tapped a gavel in the attic.",
+    "The puffin spread seaweed across an old trunk.",
+    "A tiny drum was played by the gorilla with one careful finger.",
+    "The cricket and puffin danced while the gorilla bowed."
+   ],
+   "v5": "setting: attic | time: dusk | weather: clear\nlayer wall: wooden wall\nlayer floor: wooden floor\nobj cricket: cricket [tiny] ~breathe\nobj gavel: gavel [tiny] ~none\nobj puffin: puffin [small] ~breathe\nobj seaweed: seaweed [small] ~sway\nobj trunk: old trunk [medium] ~none\nobj gorilla: gorilla [medium] ~breathe\nobj drum: tiny drum [tiny] ~none\nsurround far: attic window, wooden beam\nsurround ceiling: ceiling lamp\nsurround ground: dust, wooden crate\nbeat cricket: work gavel \"tap\" s0\nbeat puffin: work seaweed \"spread\" s1\nbeat gorilla: work drum \"play\" s2\nbeat cricket,puffin: dance \"dance\" s3\nbeat gorilla: crouch \"bow\" s3 &"
+  },
+  {
+   "sid": "st900028",
+   "gold_index": 28,
+   "title": "On a snowy mountain slope, a kitten chased a pinecone past t...",
+   "text": "On a snowy mountain slope, a kitten chased a pinecone past the trout. The iguanodon carried a wonton toward a little barbecue. A spell shimmered over the snow, and slime slid after it. The iguanodon pushed the barbecue to the trout, who offered the kitten a bite. “Come this way,” the trout called, leading them downhill. They reached the canyon as snow dusted its rocks.",
+   "sentences": [
+    "On a snowy mountain slope, a kitten chased a pinecone past the trout.",
+    "The iguanodon carried a wonton toward a little barbecue.",
+    "A spell shimmered over the snow, and slime slid after it.",
+    "The iguanodon pushed the barbecue to the trout, who offered the kitten a bite.",
+    "“Come this way,” the trout called, leading them downhill.",
+    "They reached the canyon as snow dusted its rocks."
+   ],
+   "v5": "setting: snowy mountain | time: day | weather: snow\nlayer sky: gray sky\nlayer far: mountain ~jagged\nlayer ground: snow\nobj kitten: kitten [tiny] ~breathe\nobj trout: trout [small] ~breathe\nobj iguanodon: iguanodon [large] ~breathe\nobj wonton: wonton [tiny] ~none\nobj barbecue: little barbecue [medium] ~none\nobj spell: glowing spell [tiny] ~flicker\nobj slime: slime [small] ~breathe\nobj pinecone: pinecone [tiny] ~none\nsurround far: pine tree\nsurround ground: snow covered rock\nsurround fore: pine branch\nbeat kitten: run chase pinecone \"chase\" s0\nbeat iguanodon: carry wonton toward barbecue \"carry\" s1\nbeat slime: walk follow spell \"slide\" s2\nbeat iguanodon: push barbecue to trout \"push\" s3\nbeat trout: give wonton to kitten \"offer\" s3\nbeat trout: say at kitten \"call\" s4 \"come this way\"\nbeat trout,kitten,iguanodon,slime: walk \"lead downhill\" s4 &\nbeat trout,kitten,iguanodon,slime: walk \"reach\" s5"
+  },
+  {
+   "sid": "st900032",
+   "gold_index": 32,
+   "title": "On a foggy morning in the sandy desert, the tick rode a puff...",
+   "text": "On a foggy morning in the sandy desert, the tick rode a puffin past the mullet's hay pile. The puffin swung a bullwhip, and the startled mullet spun toward a dartboard. The tick wanted to fly, but clung to the puffin's hat instead. The mullet tossed hay at the board and hit the bullseye by accident. They laughed while fog swallowed their tiny footprints.",
+   "sentences": [
+    "On a foggy morning in the sandy desert, the tick rode a puffin past the mullet's hay pile.",
+    "The puffin swung a bullwhip, and the startled mullet spun toward a dartboard.",
+    "The tick wanted to fly, but clung to the puffin's hat instead.",
+    "The mullet tossed hay at the board and hit the bullseye by accident.",
+    "They laughed while fog swallowed their tiny footprints."
+   ],
+   "v5": "setting: sandy desert | time: day | weather: fog\nlayer sky: foggy sky\nlayer far: dune ~rolling\nlayer ground: sand\nobj tick: tick [tiny] ~breathe\nobj puffin: puffin [small] ~breathe\nobj mullet: mullet [small] ~breathe\nobj pile: hay pile [small] ~none\nobj whip: bullwhip [small] ~none\nobj hat: hat [tiny] ~none\nobj board: dartboard [small] ~none\nobj hay: hay [small] ~none\nrel tick on puffin\nsurround far: cactus, rock\nsurround ground: dry grass, pebble\nbeat tick: drive on puffin \"ride\" s0\nbeat puffin: other whip \"swing\" s1\nbeat mullet: turn toward board \"spin\" s1\nbeat tick: carry hat \"cling\" s2\nbeat mullet: throw hay at board \"toss\" s3\nbeat tick,puffin,mullet: emote \"laugh\" s4"
+  },
+  {
+   "sid": "st900034",
+   "gold_index": 34,
+   "title": "At night, the wrestler dove into the waterfall pool while th...",
+   "text": "At night, the wrestler dove into the waterfall pool while the puppy paddled after him. The fiddler played beside the water as the monorail rattled past. A bright portal opened above the pool. They rode the monorail through it to an alien planet. The puppy sniffed purple stones while the wrestler waved at two moons. The fiddler played a tune, and the monorail's windows glowed. They camped beside the tracks until morning.",
+   "sentences": [
+    "At night, the wrestler dove into the waterfall pool while the puppy paddled after him.",
+    "The fiddler played beside the water as the monorail rattled past.",
+    "A bright portal opened above the pool.",
+    "They rode the monorail through it to an alien planet.",
+    "The puppy sniffed purple stones while the wrestler waved at two moons.",
+    "The fiddler played a tune, and the monorail's windows glowed.",
+    "They camped beside the tracks until morning."
+   ],
+   "v5": "setting: waterfall pool | time: night | weather: clear\nlayer sky: night sky\nlayer water: pool\nlayer ground: rock\nobj wrestler: wrestler [small] ~breathe\nobj puppy: puppy [small] ~breathe\nobj fiddler: fiddler [small] ~breathe\nobj monorail: monorail [large] ~none\nobj portal: bright portal [medium] ~none\nsurround far: cliff, pine tree\nsurround ground: pebble, fern\nsurround fore: reed\nbeat wrestler: jump \"dive into\" s0\nbeat puppy: swim follow wrestler \"paddle\" s0 &\nbeat fiddler: work \"play\" s1\nbeat monorail: drive \"rattle past\" s1 &\nbeat portal: appear \"open\" s2\nbeat wrestler,puppy,fiddler: drive on monorail \"ride\" s3\nbeat monorail: drive to portal \"go through\" s3 &\nscene\nsetting: alien planet | time: night | weather: clear\nlayer sky: starry sky\nlayer far: alien hill ~rolling\nlayer ground: purple stone\nobj wrestler: wrestler [small] ~breathe\nobj puppy: puppy [small] ~breathe\nobj fiddler: fiddler [small] ~breathe\nobj monorail: monorail [large] ~none\nobj stone: purple stone x5 [tiny] ~none\nobj moons: moon x2 [huge] ~none\nobj track: monorail track [medium] ~none\nsurround far: alien rock\nsurround ground: purple pebble, alien grass\nbeat puppy: look at stone \"sniff\" s4\nbeat wrestler: emote at moons \"wave\" s4 &\nbeat fiddler: work \"play\" s5\nbeat monorail: other \"glow\" s5\nbeat wrestler,puppy,fiddler: other at track \"camp\" s6"
+  },
+  {
+   "sid": "st900037",
+   "gold_index": 37,
+   "title": "On the alien planet, the thief hid behind a bush while the h...",
+   "text": "On the alien planet, the thief hid behind a bush while the henchman checked a barometer. When its needle spun, they hurried into a cave.",
+   "sentences": [
+    "On the alien planet, the thief hid behind a bush while the henchman checked a barometer.",
+    "When its needle spun, they hurried into a cave."
+   ],
+   "v5": "setting: alien planet | time: day | weather: clear\nlayer sky: sky\nlayer far: alien hill ~rolling\nlayer ground: alien soil\nobj thief: thief [small] ~breathe\nobj henchman: henchman [small] ~breathe\nobj bush: bush [small] ~sway\nobj barometer: barometer [small] ~none\nobj needle: needle [tiny] ~none\nobj cave: cave [large] ~none\nsurround far: rock\nsurround ground: alien grass, pebble\nbeat thief: hide to bush \"hide\" s0\nbeat henchman: work barometer \"check\" s0 &\nbeat needle: turn \"spin\" s1\nbeat thief,henchman: run to cave \"hurry\" s1"
+  },
+  {
+   "sid": "st900040",
+   "gold_index": 40,
+   "title": "In the meadow, the mech rolled past a cypress while the merc...",
+   "text": "In the meadow, the mech rolled past a cypress while the mercenary drew a silly face on a whiteboard. They marched to the pumpkin patch on a snowy day. The mech tried to juggle pumpkins, but one plopped onto its head. The mercenary slid through the snow and bumped into a pumpkin. They bowed to the pumpkins, which seemed unimpressed.",
+   "sentences": [
+    "In the meadow, the mech rolled past a cypress while the mercenary drew a silly face on a whiteboard.",
+    "They marched to the pumpkin patch on a snowy day.",
+    "The mech tried to juggle pumpkins, but one plopped onto its head.",
+    "The mercenary slid through the snow and bumped into a pumpkin.",
+    "They bowed to the pumpkins, which seemed unimpressed."
+   ],
+   "v5": "setting: meadow | time: day | weather: clear\nlayer sky: sky\nlayer far: hill ~rolling\nlayer ground: grass\nobj mech: mech [medium] ~breathe\nobj mercenary: mercenary [small] ~breathe\nobj cypress: cypress tree [medium] ~sway\nobj board: whiteboard [medium] ~none\nsurround far: tree\nsurround ground: grass tuft, flower\nbeat mech: roll \"roll\" s0\nbeat mercenary: work board \"draw\" s0 &\nscene\nsetting: pumpkin patch | time: day | weather: snow\nlayer sky: gray sky\nlayer far: snowy hill ~rolling\nlayer ground: snow\nobj mech: mech [medium] ~breathe\nobj mercenary: mercenary [small] ~breathe\nobj pumpkins: pumpkin x3 [small] ~none\nsurround far: bare tree, fence\nsurround ground: footprint, leaf\nbeat mech,mercenary: walk \"march\" s1\nbeat mech: other pumpkins \"juggle\" s2\nbeat pumpkins: fall on mech \"plop\" s2\nbeat mercenary: other \"slide\" s3\nbeat mercenary: touch pumpkins \"bump\" s3\nbeat mech,mercenary: crouch at pumpkins \"bow\" s4"
+  },
+  {
+   "sid": "st900057",
+   "gold_index": 57,
+   "title": "In the basement, Bixby the brachiosaurus peered into a sink ...",
+   "text": "In the basement, Bixby the brachiosaurus peered into a sink while the shoebill balanced an eggshell on its beak. A finch named Pip fluttered down and chirped at the eggshell, but Bixby did not run when it cracked. In the evening, they carried the shell into the spaceship cabin, where Pip never looked back at the sink. The shoebill tucked the shell beside a seat, and Bixby wore a napkin as a captain's hat. Pip saluted the crumbs floating past the window as everyone giggled.",
+   "sentences": [
+    "In the basement, Bixby the brachiosaurus peered into a sink while the shoebill balanced an eggshell on its beak.",
+    "A finch named Pip fluttered down and chirped at the eggshell, but Bixby did not run when it cracked.",
+    "In the evening, they carried the shell into the spaceship cabin, where Pip never looked back at the sink.",
+    "The shoebill tucked the shell beside a seat, and Bixby wore a napkin as a captain's hat.",
+    "Pip saluted the crumbs floating past the window as everyone giggled."
+   ],
+   "v5": "setting: basement | time: day | weather: clear\nlayer wall: stone wall\nlayer floor: stone floor\nobj bixby: brachiosaurus [huge] ~breathe\nobj shoebill: shoebill [small] ~breathe\nobj pip: finch [tiny] ~breathe\nobj sink: sink [medium] ~none\nobj shell: eggshell [tiny] ~none\nsurround far: pipe, shelf\nsurround ceiling: ceiling lamp\nsurround ground: pebble\nbeat bixby: look at sink \"peer\" s0\nbeat shoebill: other shell \"balance\" s0 &\nbeat pip: fly to shell \"flutter down\" s1\nbeat pip: say at shell \"chirp\" s1\nbeat shell: other \"crack\" s1\nscene\nsetting: spaceship cabin | time: dusk | weather: clear\nlayer wall: metal wall\nlayer floor: metal floor\nobj bixby: brachiosaurus with napkin hat [huge] ~breathe\nobj shoebill: shoebill [small] ~breathe\nobj pip: finch [tiny] ~breathe\nobj shell: eggshell [tiny] ~none\nobj seat: seat [medium] ~none\nobj crumbs: crumb x5 [tiny] ~none\nobj window: window [medium] ~none\nsurround far: control panel, screen\nsurround ceiling: ceiling lamp, pipe\nsurround ground: screw, wire\nbeat bixby,shoebill,pip: carry shell \"carry\" s2\nbeat shoebill: carry shell to seat \"tuck\" s3\nbeat pip: emote at crumbs \"salute\" s4\nbeat crumbs: float \"float past\" s4 &\nbeat bixby,shoebill,pip: emote \"giggle\" s4 &"
+  },
+  {
+   "sid": "st900061",
+   "gold_index": 61,
+   "title": "A porpoise called Pip rested beside a stone pool in the dung...",
+   "text": "A porpoise called Pip rested beside a stone pool in the dungeon. A starfish crawled across the damp floor, carrying a peppermint. The ladybug landed on Pip's nose and pointed toward a narrow doorway. Pip squeezed through the doorway, and the starfish followed. The ladybug rolled the peppermint along the corridor. Pip nudged it back, and the starfish picked it up. They shared the candy beside the pool before the dungeon grew quiet.",
+   "sentences": [
+    "A porpoise called Pip rested beside a stone pool in the dungeon.",
+    "A starfish crawled across the damp floor, carrying a peppermint.",
+    "The ladybug landed on Pip's nose and pointed toward a narrow doorway.",
+    "Pip squeezed through the doorway, and the starfish followed.",
+    "The ladybug rolled the peppermint along the corridor.",
+    "Pip nudged it back, and the starfish picked it up.",
+    "They shared the candy beside the pool before the dungeon grew quiet."
+   ],
+   "v5": "setting: dungeon | time: day | weather: clear\nlayer wall: stone wall\nlayer floor: damp stone floor\nobj pip: porpoise [medium] ~breathe\nobj starfish: starfish [tiny] ~breathe\nobj ladybug: ladybug [tiny] ~breathe\nobj pool: stone pool [medium] ~none\nobj peppermint: peppermint [tiny] ~none\nobj doorway: narrow doorway [medium] ~none\nsurround far: stone arch, iron gate\nsurround ceiling: stone beam, chain\nsurround ground: pebble, bone\nbeat pip: sit at pool \"rest\" s0\nbeat starfish: sneak \"crawl\" s1\nbeat starfish: carry peppermint \"carry\" s1 &\nbeat ladybug: fly on pip \"land\" s2\nbeat ladybug: emote at doorway \"point\" s2\nbeat pip: walk to doorway \"squeeze through\" s3\nbeat starfish: walk follow pip \"follow\" s3\nbeat ladybug: push peppermint \"roll\" s4\nbeat pip: push peppermint \"nudge\" s5\nbeat starfish: carry peppermint \"pick up\" s5\nbeat pip,starfish,ladybug: eat peppermint \"share\" s6"
+  },
+  {
+   "sid": "st900081",
+   "gold_index": 81,
+   "title": "At dawn, the brachiosaurus nibbles a pumpkin while the outla...",
+   "text": "At dawn, the brachiosaurus nibbles a pumpkin while the outlaw hides nearby. The outlaw creeps closer as the dinosaur stretches its long neck. Before the outlaw can grab a pumpkin, the brachiosaurus turns around. After the outlaw runs away, the dinosaur munches another pumpkin.",
+   "sentences": [
+    "At dawn, the brachiosaurus nibbles a pumpkin while the outlaw hides nearby.",
+    "The outlaw creeps closer as the dinosaur stretches its long neck.",
+    "Before the outlaw can grab a pumpkin, the brachiosaurus turns around.",
+    "After the outlaw runs away, the dinosaur munches another pumpkin."
+   ],
+   "v5": "setting: pumpkin field | time: dawn | weather: clear\nlayer sky: sky\nlayer ground: grass\nobj dinosaur: brachiosaurus [large] ~breathe\nobj outlaw: outlaw [small] ~breathe\nobj pumpkin: pumpkin x2 [small] ~none\nsurround far: hill\nsurround ground: grass tuft, pebble\nbeat dinosaur: eat pumpkin \"nibble\" s0\nbeat outlaw: hide \"hide\" s0 &\nbeat outlaw: sneak toward dinosaur \"creep\" s1\nbeat dinosaur: other \"stretch\" s1 &\nbeat dinosaur: turn \"turn around\" s2\nbeat outlaw: run away dinosaur \"run away\" s3\nbeat dinosaur: eat pumpkin \"munch\" s3"
+  },
+  {
+   "sid": "st900092",
+   "gold_index": 92,
+   "title": "In the bank vault, Tilly the tick rode atop a heavy weight b...",
+   "text": "In the bank vault, Tilly the tick rode atop a heavy weight beside a mackerel. The mackerel nudged the weight, and Tilly clung tightly as it rolled away. At evening, they reached the harbor, where lanterns shimmered on the water. Tilly tugged her hood over her head while the mackerel splashed beside the pier. Then Tilly waved goodbye, and her fishy friend swam into the dusky harbor.",
+   "sentences": [
+    "In the bank vault, Tilly the tick rode atop a heavy weight beside a mackerel.",
+    "The mackerel nudged the weight, and Tilly clung tightly as it rolled away.",
+    "At evening, they reached the harbor, where lanterns shimmered on the water.",
+    "Tilly tugged her hood over her head while the mackerel splashed beside the pier.",
+    "Then Tilly waved goodbye, and her fishy friend swam into the dusky harbor."
+   ],
+   "v5": "setting: bank vault | time: day | weather: clear\nlayer wall: stone wall\nlayer floor: stone floor\nobj tilly: tick [tiny] ~breathe\nobj mackerel: mackerel [small] ~breathe\nobj weight: heavy weight [medium] ~none\nrel tilly on weight\nrel tilly near mackerel\nsurround far: metal shelf, safe door\nsurround ceiling: pipe, ceiling lamp\nsurround ground: coin, dust\nbeat tilly: drive on weight \"ride\" s0\nbeat mackerel: push weight \"nudge\" s1\nbeat weight: roll \"roll away\" s1 &\nbeat tilly: carry weight \"cling\" s1 &\nscene\nsetting: harbor | time: dusk | weather: clear\nlayer sky: sky\nlayer water: harbor water\nlayer ground: wood\nobj tilly: tick in hood [tiny] ~breathe\nobj mackerel: mackerel [small] ~breathe\nobj lanterns: lantern x2 [small] ~flicker\nobj dock: wooden dock [medium] ~none\nrel mackerel near dock\nrel lanterns above water\nsurround far: boat, lighthouse\nsurround ground: seashell, rope\nsurround fore: seaweed, buoy\nbeat tilly,mackerel: enter \"reach\" s2\nbeat tilly: work \"tug\" s3\nbeat mackerel: swim at dock \"splash\" s3 &\nbeat tilly: emote at mackerel \"wave\" s4\nbeat mackerel: swim \"swim\" s4"
+  },
+  {
+   "sid": "extra_fight",
+   "gold_index": null,
+   "title": "Two knights on the bridge (hand-written: the gold set has no fight beat)",
+   "text": "Two knights met on the old bridge. The red knight attacked the blue knight. They fought until the blue knight fell. The red knight cheered and took the shield.",
+   "sentences": [
+    "Two knights met on the old bridge.",
+    "The red knight attacked the blue knight.",
+    "They fought until the blue knight fell.",
+    "The red knight cheered and took the shield."
+   ],
+   "v5": "setting: bridge | time: day | weather: clear\nlayer sky: sky\nlayer far: hill ~rolling\nlayer ground: stone\nobj red: red knight [small] ~breathe\nobj blue: blue knight [small] ~breathe\nobj shield: shield [tiny] ~none\nsurround far: castle, tree\nsurround ground: pebble\nbeat red: walk toward blue \"meet\" s0\nbeat blue: walk toward red \"meet\" s0 &\nbeat red: fight blue \"attack\" s1\nbeat red: fight blue \"fight\" s2\nbeat blue: fall \"fall\" s2\nbeat red: emote \"cheer\" s3\nbeat red: carry shield \"take\" s3",
+   "note": "hand-written v5 example, not a gold story"
+  }
+ ]
+}
