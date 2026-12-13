@@ -1,5 +1,5 @@
 // Checks for (1) flame sway inside ~flicker and (2) Scale2x/3x sprite enlargement in buildBitmap.
-import { planMotion, applyField, buildBitmap, upscalePixelArt, flameMask, TICKS } from './scene_anim.js';
+import { planMotion, applyField, buildBitmap, upscalePixelArt, flameMask, patrolRange, TICKS } from './scene_anim.js';
 let n = 0, fails = 0;
 const ok = (c, msg) => { n++; if (!c) { fails++; console.log('FAIL', msg); } };
 // synthetic campfire: dark-brown logs in rows 12..15, orange/yellow flame rows 2..11 (a triangle)
@@ -42,4 +42,17 @@ const b3 = buildBitmap(sprite, 48, 48), e3 = upscalePixelArt({ w: 16, h: 16, rgb
 let same = true; for (let i = 0; i < b3.data.length; i++) if (b3.data[i] !== (e3.rgba[i & ~3 | 3] ? e3.rgba[i] : 0) && !(i % 4 === 3 && e3.rgba[i] && b3.data[i] === 255)) { same = false; break; }
 ok(same, 'buildBitmap x3 == Scale3x');
 const b05 = buildBitmap(sprite, 8, 8); ok(b05.w === 8 && b05.h === 8, 'reduction still works');
+// a walker on a rounded host (a boulder: a dome 16 wide whose top rises 6 rows toward the middle) patrols only where the top reaches
+// its feet, not the whole box (it used to walk out over the slopes and hang in the air)
+{
+  const rgba = new Uint8ClampedArray(16 * 16 * 4);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (y >= Math.min(6, Math.max(0, Math.round(Math.abs(x - 7.5)) - 2))) { const i = (y * 16 + x) * 4; rgba[i] = 120; rgba[i + 3] = 255; }
+  const host = { id: 'rock', sprite: { rgba, trimX: 0, trimY: 0, trimW: 16, trimH: 16 }, xBox: 100, yBox: 50, trimW: 48, trimH: 48 };
+  const man = { id: 'man', isChild: true, parent: host, rel: 'on', xBox: 117, yBox: 36, trimW: 14, trimH: 16, raw: { anim: 'patrol' } };   // feet on the crest row (51)
+  const r = patrolRange(man, [host, man]);
+  ok(r.lo < 0 && r.hi > 0 && r.lo > -17 && r.hi < 17, `child patrol stays on the host's crest (${r.lo}..${r.hi}, box allows -17..17)`);
+  const flat = { id: 'slab', xBox: 100, yBox: 50, trimW: 48, trimH: 48, sprite: { rgba: new Uint8ClampedArray(16 * 16 * 4).fill(255), trimX: 0, trimY: 0, trimW: 16, trimH: 16 } };
+  const r2 = patrolRange({ ...man, parent: flat }, [flat]);
+  ok(r2.lo === -17 && r2.hi === 17, `a flat-topped host keeps the whole box (${r2.lo}..${r2.hi})`);
+}
 console.log(`${n} checks, ${fails} failures`); process.exit(fails ? 1 : 0);

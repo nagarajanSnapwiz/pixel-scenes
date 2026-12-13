@@ -17,6 +17,11 @@ ok(snow.every((c) => chroma(c) < 0.05) && lightness(snow[0]) > 0.75, `declared g
 // declared tan hint ("wet sand") wins over the green prior; colour 0 stays the hint's main colour
 const sand = gradeLayerColors(groundPrior, ['#e8c890', '#b08850'], 'ground', { declared: true });
 ok(Math.abs(hue(sand[0]) - hue('#e8c890')) < 12 && lightness(sand[0]) > lightness(sand[1]), `declared sand: hue followed, main colour first (${sand})`);
+// declared near-grey material (stone floor) over the brown-wood floor prior: both colours follow the sprite, no brown / purple cast
+const stone = gradeLayerColors(['#874638', '#643024'], ['#3b3c4a', '#5f6174'], 'floor', { declared: true });
+ok(stone.every((c, i) => deltaE(c, ['#3b3c4a', '#5f6174'][i]) < 0.01), `declared grey stone floor follows the sprite (${stone})`);
+const woodFloor = gradeLayerColors(['#874638', '#643024'], ['#3b3c4a', '#5f6174'], 'floor', { declared: false });
+ok(woodFloor.every((c) => chroma(c) > 0.04), `an implicit floor stays prior-led (${woodFloor})`);
 // implicit (compiler-invented) layer: a red hint only nudges the green prior
 const imp = gradeLayerColors(groundPrior, ['#8a2a20', '#5a1a10'], 'ground', { declared: false });
 ok(imp.every((c) => Math.abs(((hue(c) - hue('#7bb661') + 540) % 360) - 180) <= 31), `implicit hint moves hue at most ~30 deg (${imp})`);

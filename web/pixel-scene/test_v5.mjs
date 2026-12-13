@@ -102,6 +102,16 @@ if (fs.existsSync(GOLD_SRC) && fs.readFileSync(GOLD_SRC, 'utf8') !== fs.readFile
     for (const sc of Q.scenes) for (const o of sc.objs) { if (seen.has(o.id) && seen.get(o.id) !== o.caption) persistBad++; seen.set(o.id, o.caption); }
   }
   ok(multi >= 25 && persistBad === 0, `gold multi-scene stories (${multi}): every recurring id is drawn from one caption (${persistBad} differ)`);
+  // an obj restating an enclosed setting is the place itself, not a prop: dropped, its rels fall to the standing layer, beats lose it
+  const T = prepareV5(parseV5(['setting: tunnel | time: day | weather: clear', 'layer wall: stone wall', 'layer floor: stone floor', 'obj man: man [small] ~patrol',
+    'obj tunnel: stone tunnel [large] ~none', 'rel man on tunnel', 'surround far: stone arch', 'beat man: walk to tunnel "walked" s0'].join('\n'), { sentences: ['s0.'] }), {}).scenes[0];
+  ok(!T.objs.some((o) => o.id === 'tunnel') && /^rel man on floor$/m.test(T.graph) && T.notes.some((x) => /restates the enclosed setting/.test(x)), `setting restated as an obj: dropped, rel re-targeted to the floor (${T.graph.replace(/\n/g, ' | ')})`);
+  ok(T.beats.length === 1 && !T.beats[0].target.length && T.beats[0].rel === null, 'a beat targeting the dropped setting obj keeps its actor, loses the target');
+  const keep = (lines) => prepareV5(parseV5(lines.join('\n')), {}).scenes[0].objs.map((o) => o.id);
+  ok(keep(['setting: castle | time: day | weather: clear', 'layer sky: blue sky', 'layer ground: grass', 'obj knight: knight [small] ~patrol', 'obj castle: stone castle [huge] ~none']).includes('castle'), 'a castle under the sky of `setting: castle` stays a prop (not enclosed)');
+  ok(keep(['setting: castle courtyard | time: day | weather: clear', 'layer wall: stone wall', 'layer floor: stone floor', 'obj castle: castle [huge] ~none', 'obj man: man [small] ~patrol']).includes('castle'), 'a castle in a `castle courtyard` stays a prop (head noun differs)');
+  ok(!keep(['setting: dark caves | time: day | weather: clear', 'layer sky: dark sky', 'layer ground: rock', 'obj bat: bat [small] ~bob', 'obj caves: big cave [large] ~none']).includes('caves'), 'an enclosed setting word drops the restating obj even with outdoor layers (plural id)');
+  ok(keep(['setting: kitchen | time: day | weather: clear', 'layer wall: tile wall', 'layer floor: wooden floor', 'obj kitchen: kitchen [large] ~none']).length === 0, 'a lone restating obj leaves a layers-only v4 scene');
 }
 
 // ------------------------------------------------------------------------------------------------ helpers

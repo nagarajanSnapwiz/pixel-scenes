@@ -59,28 +59,35 @@ function shiftL(hex, dL) { const [L, a, b] = rgbToOklab(hexToRgb(hex)); return r
 // "sunset sky") gets a sprite of exactly those words, so its hue is trusted; a layer the compiler INVENTED ("city ground") gets a
 // sprite of filler words, so it may only nudge the prior. Plausibility limits apply to both: lightness window per role, chroma cap
 // per role (backgrounds stay calmer than the sprites in front of them), and a grey hint never desaturates a chromatic prior.
-const TRUST = { declared: { w: 0.85, hue: 180 }, implicit: { w: 0.35, hue: HUE_MAX } };
+// A declared ground / floor / wall / far layer whose sprite is near-grey throughout (stone floor, concrete, asphalt, snow) is a grey
+// MATERIAL: hue and chroma follow the sprite fully. Otherwise the role prior's hue survives as a tint the sprite never showed (every
+// floor prior is brown wood: "stone floor" came out brown with a purple grid, its 2nd colour just over the grey cut moving hue halfway).
+const TRUST = { declared: { w: 0.85, hue: 180 }, implicit: { w: 0.35, hue: HUE_MAX }, neutral: { w: 1, hue: 180 } };
+const NEUTRAL_C = 0.04, NEUTRAL_ROLES = new Set(['ground', 'floor', 'wall', 'far']);
 const C_MAX = { sky: 0.16, far: 0.11, water: 0.13, ground: 0.13, wall: 0.1, floor: 0.11 };
 function constrain(P, H, role, trust = TRUST.implicit) {
   const [pL, pC, ph] = P, [hL, hC, hh] = H;
   const { w } = trust;
   // a grey hint (cloud icon for "sky") must not wash out a sky / water prior; grey ground, floor, wall (snow, asphalt, concrete) is fine
   const pChromatic = pC > 0.04, hGrey = hC < 0.025, greyGuard = hGrey && pChromatic && (role === 'sky' || role === 'water');
-  const h = !hGrey ? ph + clamp(hueDiff(hh, ph), -trust.hue, trust.hue) * w : ph;
+  const h = !hGrey || trust === TRUST.neutral ? ph + clamp(hueDiff(hh, ph), -trust.hue, trust.hue) * w : ph;
   const C = clamp(greyGuard ? pC * 0.85 : pC + (hC - pC) * w, 0, C_MAX[role] || 0.13);
   const [lo, hi] = L_RANGE[role] || [0.05, 0.95];
-  const L = clamp(pL + clamp((hL - pL) * w, -L_MAX * (trust === TRUST.declared ? 2 : 1), L_MAX * (trust === TRUST.declared ? 2 : 1)), lo, hi);
+  const lMax = L_MAX * (trust === TRUST.implicit ? 1 : 2);
+  const L = clamp(pL + clamp((hL - pL) * w, -lMax, lMax), lo, hi);
   return [L, C, h];
 }
 
 /** prior: [hexA, hexB] from fallbackLayerColors (words + role, untinted). hint: sprite-dominant [hexA, hexB] or null.
  *  o.declared: the layer was named by the plan (sprite hue trusted) rather than invented by the compiler (prior-led). */
 export function gradeLayerColors(prior, hint, role, o = {}) {
-  const trust = o.declared ? TRUST.declared : TRUST.implicit;
+  let trust = o.declared ? TRUST.declared : TRUST.implicit;
   if (!hint || hint.length < 2) return prior.map((c) => { const p = hexLch(c); return lchHex(constrain(p, p, role, trust)); });
   const P = prior.map(hexLch).sort((x, y) => x[0] - y[0]);
   // pair by lightness rank, but keep the HINT's order: colour 0 is the band's main fill (the sprite's most frequent colour)
-  const H = hint.map(hexLch), rank = H.map((h, i) => i).sort((a, b) => H[a][0] - H[b][0]);
+  const H = hint.map(hexLch);
+  if (o.declared && NEUTRAL_ROLES.has(role) && H.every((x) => x[1] < NEUTRAL_C)) trust = TRUST.neutral;
+  const rank = H.map((h, i) => i).sort((a, b) => H[a][0] - H[b][0]);
   const out = new Array(H.length);
   rank.forEach((hi, r) => { out[hi] = lchHex(constrain(P[r], H[hi], role, trust)); });
   return out;

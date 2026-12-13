@@ -412,10 +412,14 @@ export function buildSurroundPlan(sur, opts = {}) {
     const rnd = mulberry32(baseSeed ^ 0x7a3c);
     let x = Math.floor(rnd() * 70) - 20;
     const dark = groundCol.map((c) => c * 0.3);
+    // the cast stands near the middle of the resting view (the static camera, and where pan / follow start), so the framing shapes keep
+    // out of its middle half there: a dark silhouette right under a character reads as the thing it stands on
+    const rest = layerOffset((opts.worldW || VIEW_W) / 2 - VIEW_W / 2, f), mid0 = rest + VIEW_W / 4, mid1 = rest + (VIEW_W * 3) / 4;
     while (x < LW) {
       const v = pick(fVs, rnd());
       const s = clamp(Math.round(BASE[captionSize(v.caption)] * 1.5), 3, 4);
       const bmp = bake(v.sprite, s, { flipX: rnd() < 0.5, mul: 0.4 * tMul, mix: dark, k: 0.55 });   // near-silhouette: a framing shape, not a muddy blob
+      if (x + bmp.w > mid0 && x < mid1) { x = Math.round(mid1 + rnd() * 20); continue; }
       const show = clamp(Math.round(bmp.h * (0.35 + rnd() * 0.25)), 12, 24);
       plan.fore.push({ key: v.key, x, y: H - show, yFoot: H - show + bmp.h, f, bmp });
       x += Math.round(bmp.w + 110 + rnd() * 150);

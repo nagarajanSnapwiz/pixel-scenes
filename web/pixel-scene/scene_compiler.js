@@ -92,7 +92,7 @@
 
 import { SHAPES, horizonTopRows } from './scene_horizon.js';
 import { gradeLayerColors, gradePalette, harmonizeBands } from './scene_aesthetics.js';
-import { isSurroundLine, parseSurroundLine, formatSurroundLines, resolveSurround } from './scene_surround.js';
+import { isSurroundLine, parseSurroundLine, formatSurroundLines, resolveSurround, isEnclosed } from './scene_surround.js';
 export { SHAPES };
 
 export const ROLES = ['sky', 'far', 'water', 'ground', 'wall', 'floor'];
@@ -321,7 +321,8 @@ export function fallbackShape(words, priors = PRIORS) {
 //   lowercase; header defaults; closed-set time/weather; layer roles once each, layer words in vocab (last 3, empty -> role word);
 //   obj lines tolerant of spacing slips ("objurn: urn"), id normalised ([a-z][a-z0-9_]{0,11}, not a relation / none / declared role / duplicate),
 //   caption words lowercased, OOV dropped, <= 5 words keeping the head noun, count clamped 2..9, missing size -> default;
-//   surface objs (sea, grass, wall ... as head noun) dropped (turned into a layer when that role is not declared);
+//   surface objs (sea, grass, wall ... as head noun) dropped (turned into a layer when that role is not declared); an obj restating an
+//   enclosed setting (`setting: tunnel` + `obj tunnel: stone tunnel`) dropped likewise;
 //   rels: spelling normalised ("inurn" -> "in urn"), undefined ids / unknown relation / non-layer relation with a layer target /
 //   self / duplicate dropped, rels onto a dropped surface obj re-targeted to its layer; lines re-ordered; no obj left -> "none".
 const REPAIR_DEFAULT_SIZE = 'small';
@@ -512,6 +513,23 @@ export function repairSceneGraph(text, opts = {}) {
     newObjs.push(o);
   }
   objs = newObjs;
+  // an obj restating an ENCLOSED setting (`setting: tunnel` + `obj tunnel: stone tunnel [large]`) is the place itself, which the
+  // wall / floor / ceiling already draw: as a prop it becomes one giant sprite in the middle of the floor and `rel man on tunnel`
+  // lifts the man onto it. Dropped like a surface obj (rels re-targeted to the standing layer). Narrow on purpose: id or caption head
+  // noun equal to the setting's head noun, and only when the scene is drawn as the inside of that place (scene_surround.isEnclosed,
+  // or wall / floor layers outnumbering outdoor ones) -- a castle in a `castle courtyard` or a castle under a sky stays a prop.
+  const sing = (w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+  const setHead = sw.length ? sing(repairHead(sw)) : '';
+  const indoorRoles = ['wall', 'floor'].filter((r) => declared.has(r)).length, outdoorRoles = ['sky', 'far', 'water', 'ground'].filter((r) => declared.has(r)).length;
+  if (setHead && setHead !== 'none' && (indoorRoles > outdoorRoles || isEnclosed(settingText, outLayers.map(([role, w]) => ({ role, words: w.join(' ') }))))) {
+    const stand = ['floor', 'ground', 'water'].find((r) => declared.has(r)) || null;
+    const isPlace = (o) => sing(o.orig) === setHead || sing(repairHead(o.words)) === setHead;
+    const rest = objs.filter((o) => !isPlace(o));
+    if (rest.length < objs.length && (rest.length || v4)) {   // v3 has no layers-only scenes: a lone restatement stays rather than 'none'
+      for (const o of objs) if (isPlace(o)) { droppedSurface.set(o.orig, stand); note('drop_setting_obj', `dropped obj '${o.orig}' (${o.words.join(' ')}): restates the enclosed setting '${settingText}'`); }
+      objs = rest;
+    }
+  }
   if (objs.length > 8) {
     for (const o of objs.slice(8)) note('max_objs', `dropped obj '${o.orig}' (more than 8)`);
     objs = objs.slice(0, 8);

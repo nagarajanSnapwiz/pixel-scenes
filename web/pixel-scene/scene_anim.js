@@ -422,12 +422,35 @@ const itemSeed = (it) => (it.raw && Number.isFinite(Number(it.raw.seed)) ? Numbe
 // +-1.2x its width inside its layer (item.layerW when the scene has a world wider than the view, else W), never into a neighbour.
 export function patrolRange(it, items, W = 192) {
   let lo, hi;
-  if (it.isChild && it.parent) { lo = it.parent.xBox - it.xBox; hi = it.parent.xBox + it.parent.trimW - (it.xBox + it.trimW); }
-  else { const LW = it.layerW || W, R = clamp(Math.round(it.trimW * 1.2), 8, 24); lo = Math.max(-R, 2 - it.xBox); hi = Math.min(R, LW - 2 - (it.xBox + it.trimW)); }
+  if (it.isChild && it.parent) {
+    lo = it.parent.xBox - it.xBox; hi = it.parent.xBox + it.parent.trimW - (it.xBox + it.trimW);
+    // ...and only where the host's top reaches the walker's feet: across the whole box, a man on a rounded boulder walked out over
+    // its slopes and hung in the air. Both flips of the host (its facing is decided later) must hold him.
+    const sp = it.rel !== 'hang' && it.parent.sprite ? supportedSpan(it) : null;
+    if (sp) { lo = Math.max(lo, sp.lo); hi = Math.min(hi, sp.hi); }
+  } else { const LW = it.layerW || W, R = clamp(Math.round(it.trimW * 1.2), 8, 24); lo = Math.max(-R, 2 - it.xBox); hi = Math.min(R, LW - 2 - (it.xBox + it.trimW)); }
   const nb = patrolNeighbourBounds(it, items);
   lo = Math.max(lo, nb.lo); hi = Math.min(hi, nb.hi);
   if (hi < lo) { lo = 0; hi = 0; }
   return { lo, hi, seed: itemSeed(it) };
+}
+
+// Centre shifts [lo, hi] of a child over which every host column under its centre has its top at most 1 px below the child's feet
+// (host bitmap in both flips); null when the host has no bitmap to read.
+function supportedSpan(it) {
+  const p = it.parent, foot = it.yBox + it.trimH - 1 - p.yBox, c0 = Math.round(it.xBox + it.trimW / 2 - p.xBox);
+  let lo = 0, hi = 0;
+  for (const flip of [false, true]) {
+    let b;
+    try { b = cachedBitmap(p, flip); } catch { return null; }
+    const ok = (x) => { if (x < 0 || x >= b.w) return false; for (let y = 0; y <= Math.min(b.h - 1, foot + 1); y++) if (b.data[(y * b.w + x) * 4 + 3]) return true; return false; };
+    if (!ok(c0)) return { lo: 0, hi: 0 };
+    let a = c0, z = c0;
+    while (ok(a - 1)) a--;
+    while (ok(z + 1)) z++;
+    lo = flip ? Math.max(lo, a - c0) : a - c0; hi = flip ? Math.min(hi, z - c0) : z - c0;
+  }
+  return { lo, hi };
 }
 
 // opts: { time:'day'|'night'|'dawn'|'dusk', W:192 }
