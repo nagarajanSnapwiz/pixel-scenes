@@ -1189,6 +1189,9 @@ async function compileInner(graph, opts, notes) {
       id: role, y_end, prim: PRIM_BY_ROLE[role], colors: [ca, cb],
       sink: role === 'water' ? 2 : role === 'ground' ? 1 : 0,
       reflect: role === 'water' ? 2 : role === 'floor' ? 1 : wet ? 1 : 0,
+      // the layer's words (= the key of its layer sprite) and whether the plan named them: scene_floor.js textures declared
+      // ground / floor / wall bands with that sprite
+      words, declared: declared.has(role),
     };
     if (band.prim === 'silhouette') {
       // v4: outline from the declared ~shape (default whenever a shape is present or the spec is v4; missing shape -> priors -> rolling);

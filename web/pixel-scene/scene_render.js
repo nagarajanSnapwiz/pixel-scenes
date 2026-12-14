@@ -9,6 +9,7 @@ import { drawHorizon } from "./scene_horizon.js";
 import { drawWeather, FPS } from "./scene_anim.js";
 import { makeParallax, makeView, layerOffset, itemShift, PARALLAX } from "./scene_camera.js";
 import { drawSurroundBack, drawSurroundFront, drawSurroundItem, mergeSurroundItems, surroundBands } from "./scene_surround.js";
+import { floorTexFor, drawFloorBand } from "./scene_floor.js";
 
 let spriteResolver = null;   // (obj, variant) -> analysed sprite | null
 export function setSpriteResolver(fn) { spriteResolver = typeof fn === "function" ? fn : null; }
@@ -682,8 +683,11 @@ function shapePalette(band) {
 
 // view (optional, from scene_camera.makeView): camera + parallax. Every band samples its pattern in LAYER columns wx = x + offset, where
 // offset is the band's own integer layer offset (ground-plane bands: one offset per scanline, view.rowOff[y]). No view = offset 0.
-function renderAllBands(buf, resolvedBands, timeSec, animateShimmer, view = null) {
+// tex (optional, scene_floor.js plan): ground / floor / wall bands with a material sprite are drawn textured instead of their primitive.
+function renderAllBands(buf, resolvedBands, timeSec, animateShimmer, view = null, tex = null) {
   for (const band of resolvedBands) {
+    const te = tex ? floorTexFor(tex, band) : null;
+    if (te && drawFloorBand(buf, band, te, resolvedBands, view)) continue;
     const y0 = Math.max(0, band.yTopPx);
     const y1 = Math.min(NATIVE_H, Math.max(y0 + 1, band.yEndPx));
     const spanH = Math.max(1, y1 - y0);
@@ -1252,7 +1256,10 @@ export function drawSceneBuffer(buf, scene, tick, settings = {}) {
   const worldW = scene.worldW || settings.worldW || NATIVE_W;
   const camera = scene.camera || settings.camera || null;
   const view = worldW > NATIVE_W || (camera && camera.x) ? makeView(makeParallax(scene.resolvedBands, worldW), camera) : null;
-  renderAllBands(buf, scene.surround ? surroundBands(scene.surround, scene.resolvedBands) : scene.resolvedBands, t, shimmer, view);
+  // scene.floorTex (optional): a scene_floor.js plan -- declared ground / floor / wall layers drawn with their material sprite as a tiled
+  // texture (settings.floorTex === false turns it off). Absent = the bands are drawn exactly as before.
+  const tex = scene.floorTex && settings.floorTex !== false ? scene.floorTex : null;
+  renderAllBands(buf, scene.surround ? surroundBands(scene.surround, scene.resolvedBands) : scene.resolvedBands, t, shimmer, view, tex);
   // scene.surround (optional): a scene_surround.js plan -- far row + ceiling behind, ground scatter y-sorted with the sprites, ceiling front
   // row + foreground instances in front (they replace the procedural grass strip). Absent = the renderer is unchanged.
   const sur = scene.surround || null, camX = view ? view.camX : 0;

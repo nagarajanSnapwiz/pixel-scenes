@@ -13,6 +13,7 @@ import { poseFrame, headPoint, iconBitmap } from "./scene_pose.js";
 import { parseV5, prepareV5, layoutV5, explainV5, splitSentences, v5Prompt, V5_PLANNER } from "./scene_v5.js";
 import { drawBubble } from "./pixel_font.js";
 import { surroundKeys, buildSurroundPlan, resolveSurround, laneFromItems, avoidFromItems } from "./scene_surround.js";
+import { buildFloorTex } from "./scene_floor.js";
 import { buildBitmap, spriteFacing } from "./scene_anim.js";
 
 // ------------------------------------------------------------------------------------------------ configuration
@@ -44,6 +45,10 @@ const QS = new URLSearchParams(location.search);
 const WORLD_W = Math.round(NATIVE_W * Math.max(1, Math.min(4, Number(QS.get("world")) || DEFAULT_WORLD_MULT)));
 // sprite-based surroundings (scene_surround.js: rocks / trees / crystals ... scattered as parallax layers); ?surround=0 = the old backdrop
 const SURROUND = QS.get("surround") !== "0";
+// sprite-textured ground / floor / wall (scene_floor.js: the declared layer's material sprite tiled in perspective); ?tex=0 = the old flat
+// bands. The plan is rebuilt whenever the scene is (a layer sprite arriving triggers that), so it fills in as the sprites come.
+const FLOOR_TEX = QS.get("tex") !== "0";
+const floorTexOf = (bands) => (FLOOR_TEX ? buildFloorTex(bands, { getSprite: (k) => sprites.get(k) || null }) : null);
 const LAYOUT = { sMin: 0.65, sMax: 1.25, maxClamp: 3, integerClamp: true, hierarchyScaleCoupling: true, smartAlphaContact: true, repulsion: true, animateShimmer: true, worldW: WORLD_W, foreground: QS.get("fg") !== "0" };
 const hc = navigator.hardwareConcurrency || 4;
 const THREADS = self.crossOriginIsolated
@@ -273,6 +278,7 @@ function layoutScene(sc) {
   sc.followId = resolveCameraTarget(sc.spec.objects, sc.sortedObjects);
   sc.surroundPlan = SURROUND && sc.spec.surround ? buildSurroundPlan(sc.spec.surround, { resolvedBands: sc.resolvedBands, worldW: WORLD_W, seed: 1, time: sc.meta.time,
     lane: laneFromItems(sc.sortedObjects, sc.par), avoid: avoidFromItems(sc.sortedObjects), getSprite: (k) => sprites.get(k) || null }) : null;
+  sc.floorTex = floorTexOf(sc.resolvedBands);
   // figure / ground: a band too close in lightness to the (real) sprites standing on it is shifted away from them
   if (AESTHETICS) separateFigureGround(sc.resolvedBands, sc.sortedObjects, (it) => sprites.has(norm(it.prompt)));
   // stable impression: when the layer colours change after the scene is already on screen, cross-fade instead of snapping
@@ -599,7 +605,7 @@ function frameLoop(ts) {
       sc.frame = computeFrame(sc.sortedObjects, clock.tick, { time: sc.meta.time, W: NATIVE_W });
       sc.frameFor = sc.sortedObjects;
     }
-    drawSceneBuffer(sc.imageData.data, { resolvedBands: sc.resolvedBands, sortedObjects: sc.sortedObjects, frame: sc.frame, weather: sc.meta.weather, seed: 1, worldW: WORLD_W, camera: { x: camX, y: 0 }, surround: sc.surroundPlan }, clock.tick, LAYOUT);
+    drawSceneBuffer(sc.imageData.data, { resolvedBands: sc.resolvedBands, sortedObjects: sc.sortedObjects, frame: sc.frame, weather: sc.meta.weather, seed: 1, worldW: WORLD_W, camera: { x: camX, y: 0 }, surround: sc.surroundPlan, floorTex: sc.floorTex }, clock.tick, LAYOUT);
     sc.camX = camX; sc.viewKey = vk;
     if (sc.fade) {   // linear cross-fade from the last frame shown before the colour change
       const t = (now() - sc.fade.t0) / FADE_MS;
@@ -656,9 +662,12 @@ function planStorySurround(scn) {
   scn.surroundPlan = buildSurroundPlan(scn.surround, { resolvedBands: scn.resolvedBands, worldW: scn.worldW, seed: 1, time: scn.meta.time, lane: scn.lane,
     avoid: avoidFromItems(scn.props), getSprite: (k) => sprites.get(k) || null });
 }
-function refreshStorySurround() {   // a surround sprite arrived: re-plan the story scenes that were still missing some
+function refreshStorySurround() {   // a surround (or layer) sprite arrived: re-plan the story scenes that were still missing some
   if (!story) return;
-  for (const scn of story.scenes) if (scn.surroundPlan && scn.surroundPlan.missing) { planStorySurround(scn); story.dirty = true; }
+  for (const scn of story.scenes) {
+    if (scn.surroundPlan && scn.surroundPlan.missing) { planStorySurround(scn); story.dirty = true; }
+    if (scn.floorTex && scn.floorTex.missing) { scn.floorTex = floorTexOf(scn.resolvedBands); story.dirty = true; }
+  }
 }
 
 async function loadStoryIndex() {
@@ -756,7 +765,7 @@ async function buildStoryScene(sd, onProgress) {
   if (AESTHETICS) separateFigureGround(resolvedBands, [...props, ...[...actors.values()].map((a) => ({ sprite: a.sprite, band: gb, bandIndex: gb.index, isChild: false }))], () => true);
   const actorBand = { ...gb, sink: 0 };   // actors stand ON the ground (contact shadow), the grass does not swallow their feet
   const tl = compileTimeline(sd, { worldW, par, ground: { yTop: gb.yTopPx, yEnd: gb.yEndPx }, sizes });
-  const scn = { sd, graph: res.meta.repairedText || graph, meta: { time: res.meta.time || "day", weather: res.meta.weather || "clear" }, resolvedBands, props, par, worldW, layout, gb, actorBand, actors, tl, propFrame: null, propTick: -1, surround: null, surroundPlan: null };
+  const scn = { sd, graph: res.meta.repairedText || graph, meta: { time: res.meta.time || "day", weather: res.meta.weather || "clear" }, resolvedBands, props, par, worldW, layout, gb, actorBand, actors, tl, propFrame: null, propTick: -1, surround: null, surroundPlan: null, floorTex: floorTexOf(resolvedBands) };
   if (SURROUND && res.spec.surround) {   // surround sprites are queued but never waited for: the plan gains them as they arrive (refreshStorySurround)
     let y0 = Infinity, y1 = -Infinity;
     for (const a of tl.actors) for (let k = 0; k < a.y.length; k++) if (a.on[k]) { y0 = Math.min(y0, a.y[k]); y1 = Math.max(y1, a.y[k]); }
@@ -948,7 +957,7 @@ async function buildV5Scene(psc, onProgress) {
   if (AESTHETICS) separateFigureGround(L.bands, L.items, () => true);
   const tl = compileTimeline(L.setup.scene, L.env);
   const scn = { sd: L.setup.scene, psc, graph: psc.graph, meta: { time: res.meta.time || "day", weather: res.meta.weather || "clear" }, resolvedBands: L.bands, props, par: L.par,
-    worldW: L.worldW, layout: { ...LAYOUT, worldW: L.worldW }, gb, actorBand: { ...gb, sink: 0 }, waterBand: L.setup.waterBand, actors, tl, propFrame: null, propTick: -1, surround: null, surroundPlan: null };
+    worldW: L.worldW, layout: { ...LAYOUT, worldW: L.worldW }, gb, actorBand: { ...gb, sink: 0 }, waterBand: L.setup.waterBand, actors, tl, propFrame: null, propTick: -1, surround: null, surroundPlan: null, floorTex: floorTexOf(L.bands) };
   if (SURROUND && res.spec.surround) {
     let y0 = Infinity, y1 = -Infinity;
     for (const a of tl.actors) { if (a.fixed) continue; for (let k = 0; k < a.y.length; k++) if (a.on[k]) { y0 = Math.min(y0, a.y[k]); y1 = Math.max(y1, a.y[k]); } }
@@ -1266,7 +1275,7 @@ function drawStory(T) {
     items.push(it);
   }
   items.sort((p, q) => p.bandIndex - q.bandIndex || p.yFoot - q.yFoot || (p.hierarchyDepth || 0) - (q.hierarchyDepth || 0));
-  drawSceneBuffer(buf, { resolvedBands: sc.resolvedBands, sortedObjects: items, frame, weather: sc.meta.weather, seed: 1, worldW: sc.worldW, camera: { x: st.camX, y: 0 }, surround: sc.surroundPlan }, amb, sc.layout);
+  drawSceneBuffer(buf, { resolvedBands: sc.resolvedBands, sortedObjects: items, frame, weather: sc.meta.weather, seed: 1, worldW: sc.worldW, camera: { x: st.camX, y: 0 }, surround: sc.surroundPlan, floorTex: sc.floorTex }, amb, sc.layout);
   for (const l of st.speech) {   // bubbles over the speaker's head (its posed bitmap's front-top pixel), clamped into the view
     const it = items.find((x) => x.actor === l.who);
     if (!it) continue;
@@ -1351,7 +1360,7 @@ function maybeHideOverlay() {
 // test / debugging handle
 window.__simple = {
   run, get scenes() { return scenes; }, get sampleCount() { return sampleCount; }, sprites, load, ready, THREADS, generate, loadedMs: null, clock,
-  cam, setCamera, WORLD_W, LAYOUT, SURROUND,
+  cam, setCamera, WORLD_W, LAYOUT, SURROUND, FLOOR_TEX,
   get story() { return story; }, openStory, exitStory, seekStory, playText, parserState, stopStory, STORY_ONLY, diffuserMs: null,
   playV5Text, openV5Gold, v5: { parseV5, prepareV5, explainV5, splitSentences, v5Prompt, V5_PLANNER }, playTextV5, playTextParser, v5Run, get plannerSlot() { return plannerSlot; }, ensurePlanner, PLANNER_ID,
   crossOriginIsolated: self.crossOriginIsolated

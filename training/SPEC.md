@@ -63,6 +63,9 @@ none
 - **Out-of-vocab subjects** (proper names, brands, franchises, rare nouns) are mapped to the nearest depictable
   in-vocab description (`Pikachu` → `yellow creature`, `Eiffel Tower` → `tall metal tower`).
 - **Layer words** must also be in vocab (the compiler renders a sprite of them to pick band colours); the `~shape` token is not vocab-checked.
+  A declared `ground` / `floor` / `wall` layer of a hard material (`stone floor`, `crystal rock`, `cobblestone road`, `stone wall`) is
+  also *textured* with that sprite (`scene_floor.js`: packed into a seamless tile, drawn in perspective on the ground plane), so name
+  the material the surface is made of. Liquids, soft surfaces (grass, sand, snow, dirt, carpet) and wood keep the procedural band.
   `setting` is 1–3 plain lowercase words, need not be in vocab, and may be `none` if unstated; `time` defaults `day`,
   `weather` defaults `clear` — only change them if the text says or clearly implies it.
 - Style/medium words (realistic, 4k, watercolor, poster, by <artist>) are dropped.
